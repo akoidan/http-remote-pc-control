@@ -82,11 +82,14 @@ $TaskName    = "RemotePcControl"
 $Action  = New-ScheduledTaskAction -Execute $ProgramPath -WorkingDirectory $WorkingDir
 $Trigger = New-ScheduledTaskTrigger -AtLogOn
 $Principal = New-ScheduledTaskPrincipal -UserId "$env:USERNAME" -RunLevel Highest
+# By default Windows stops a task after 3 days or on battery, and runs it with a low priority
+$Settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 4
 
 Register-ScheduledTask -TaskName $TaskName `
     -Action $Action `
     -Trigger $Trigger `
     -Principal $Principal `
+    -Settings $Settings `
     -Force
 
 ```

@@ -188,6 +188,10 @@ interface INativeModule extends
   KeyboardNativeModule, 
   MouseNativeModule 
 {
+  /**
+   * Prints text to the terminal from a separate thread, so a paused terminal doesn't block the app. Windows only
+   */
+  writeLog?(text: string): void;
   // Path to the native module
   path: string;
 }

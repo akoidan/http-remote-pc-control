@@ -1,8 +1,6 @@
 #pragma once
-#include <iostream>
-#include <iomanip>
-#include <sstream>
-#include <chrono>
+#include <cstdio>
+#include <string>
 #include <windows.h>
 
 // Enable ANSI escape sequences for Windows console
@@ -23,24 +21,23 @@ namespace AnsiColor {
   const char *const Message = "\x1b[38;5;7m"; // clc.xterm(7) - message
 }
 
-#define LOG_TIME() do { \
-    auto now = std::chrono::system_clock::now(); \
-    auto nowTime = std::chrono::system_clock::to_time_t(now); \
-    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000; \
-    std::tm local_tm; \
-    localtime_s(&local_tm, &nowTime); \
-    std::cout << AnsiColor::Time << "[" \
-              << std::setfill('0') << std::setw(2) << local_tm.tm_hour << ":" \
-              << std::setfill('0') << std::setw(2) << local_tm.tm_min << ":" \
-              << std::setfill('0') << std::setw(2) << local_tm.tm_sec << "." \
-              << std::setfill('0') << std::setw(3) << ms << "] " \
-              << AnsiColor::Reset; \
-} while(0)
-
 #define LOG(fmt, ...) do { \
-    LOG_TIME(); \
     char buffer[1024]; \
     snprintf(buffer, sizeof(buffer), "%s[native] %s" fmt "%s\n", \
              AnsiColor::Label, AnsiColor::Message, ##__VA_ARGS__, AnsiColor::Reset); \
-    std::cout << buffer; \
+    enqueueLog(logTime() + buffer); \
 } while(0)
+
+inline std::string logTime() {
+  SYSTEMTIME now;
+  GetLocalTime(&now);
+  char buffer[64];
+  snprintf(buffer, sizeof(buffer), "%s[%02d:%02d:%02d.%03d] %s", AnsiColor::Time,
+           now.wHour, now.wMinute, now.wSecond, now.wMilliseconds, AnsiColor::Reset);
+  return buffer;
+}
+
+// Queues a UTF-8 text to be printed from a separate thread. Windows blocks any write to the console while
+// its output is paused (text selection, Pause key). Never write from the main thread: it would stop
+// handling http requests until somebody presses Enter in the terminal
+void enqueueLog(std::string text);

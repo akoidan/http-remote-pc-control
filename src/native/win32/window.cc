@@ -182,6 +182,62 @@ void setWindowState(const Napi::CallbackInfo &info) {
   }
 }
 
+// Any input injected by this process can count as "the last input event", which is one of the
+// conditions that allow SetForegroundWindow. A zeroed mouse event doesn't move or click anything.
+bool focusViaEmptyInput(HWND handle) {
+  INPUT input{};
+  input.type = INPUT_MOUSE;
+  if (SendInput(1, &input, sizeof(INPUT)) != 1) {
+    return false;
+  }
+  return SetForegroundWindow(handle);
+}
+
+// Windows lets the thread that receives a hotkey take the foreground, so press our own one.
+// Hotkey is consumed by the system, so the key press doesn't reach the active application
+bool focusViaHotkey(HWND handle) {
+  constexpr int hotkeyId = 0x5150;
+  constexpr DWORD timeoutMs = 200;
+  if (!RegisterHotKey(NULL, hotkeyId, MOD_NOREPEAT, VK_F24)) {
+    return false;
+  }
+
+  INPUT inputs[2]{};
+  inputs[0].type = INPUT_KEYBOARD;
+  inputs[0].ki.wVk = VK_F24;
+  inputs[1] = inputs[0];
+  inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
+
+  bool received = false;
+  if (SendInput(2, inputs, sizeof(INPUT)) == 2) {
+    MSG msg;
+    ULONGLONG deadline = GetTickCount64() + timeoutMs;
+    while (!(received = PeekMessage(&msg, NULL, WM_HOTKEY, WM_HOTKEY, PM_REMOVE)) && GetTickCount64() < deadline) {
+      Sleep(1);
+    }
+  }
+  bool focused = received && SetForegroundWindow(handle);
+  UnregisterHotKey(NULL, hotkeyId);
+  return focused;
+}
+
+// Share the input queue with the active window, so we are treated as the foreground thread
+bool focusViaAttachedInput(HWND handle) {
+  HWND foreground = GetForegroundWindow();
+  // Attaching to a hung thread would freeze this process as well
+  if (!foreground || IsHungAppWindow(foreground)) {
+    return false;
+  }
+  DWORD currentThread = GetCurrentThreadId();
+  DWORD foregroundThread = GetWindowThreadProcessId(foreground, NULL);
+  if (!AttachThreadInput(currentThread, foregroundThread, TRUE)) {
+    return false;
+  }
+  bool focused = SetForegroundWindow(handle);
+  AttachThreadInput(currentThread, foregroundThread, FALSE);
+  return focused;
+}
+
 // Bring a window to the top
 void setWindowActive(const Napi::CallbackInfo &info) {
   Napi::Env env{info.Env()};
@@ -192,11 +248,33 @@ void setWindowActive(const Napi::CallbackInfo &info) {
     throw Napi::Error::New(env, "Window with current id not found");
   }
 
-  BOOL b{SetForegroundWindow(handle)};
-  if (!b) {
-    throw Napi::Error::New(env,
-     "SetForegroundWindow blocked by windows, place focus on http-remote-pc-control terminal to override");
+  if (GetForegroundWindow() == handle || SetForegroundWindow(handle)) {
+    return;
   }
+
+  // Windows only lets a background process change the foreground window under certain conditions,
+  // which stop being met once user interacts with another application. Try to regain them.
+  if (focusViaEmptyInput(handle)) {
+    LOG("Foreground lock bypassed with empty input");
+    return;
+  }
+  if (focusViaHotkey(handle)) {
+    LOG("Foreground lock bypassed with hotkey");
+    return;
+  }
+  if (focusViaAttachedInput(handle)) {
+    LOG("Foreground lock bypassed with attached input");
+    return;
+  }
+
+  DWORD lockTimeout = 0;
+  SystemParametersInfo(SPI_GETFOREGROUNDLOCKTIMEOUT, 0, &lockTimeout, 0);
+  DWORD foregroundPid = 0;
+  GetWindowThreadProcessId(GetForegroundWindow(), &foregroundPid);
+  throw Napi::Error::New(env,
+    "SetForegroundWindow blocked by windows, active window pid=" + std::to_string(foregroundPid) +
+    " ForegroundLockTimeout=" + std::to_string(lockTimeout) +
+    ". If the active window runs as Administrator, http-remote-pc-control must run as Administrator too");
 }
 
 /**

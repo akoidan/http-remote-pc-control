@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {writeFile, mkdtemp} from 'node:fs/promises';
+import {setLogSink} from '@/app/console-logger';
 
 @Global()
 @Module({
@@ -41,6 +42,10 @@ export class NativeModule implements OnModuleInit {
   }
 
   onModuleInit(): any {
+    // Keep stdout and stderr separated if any of them is redirected
+    if (this.native.writeLog && process.stdout.isTTY && process.stderr.isTTY) {
+      setLogSink((text) => this.native.writeLog!(text));
+    }
     if (os.platform() === 'win32' && !this.native.isProcessElevated()) {
       throw Error('Current process have to be run as administrator. ' +
         'Some api might be also available only from admin powershell and they wont work from m2-> run as admin or admin cmd');

@@ -5,6 +5,18 @@ import {AsyncLocalStorage} from 'async_hooks';
 import {LoggerService} from '@nestjs/common/services/logger.service';
 import {ASYNC_PROVIDER} from '@/asyncstore/async-storage-const';
 
+type ConsoleMethod = 'debug' | 'error' | 'info' | 'log' | 'warn';
+type LogSink = (text: string) => void;
+
+let logSink: LogSink | null = null;
+
+/**
+ * Replaces direct console writes. Node writes to Windows console synchronously, so while its output is paused
+ * (text selection, Pause key) the whole event loop is blocked and http requests are not handled.
+ */
+function setLogSink(sink: LogSink | null): void {
+  logSink = sink;
+}
 
 @Injectable()
 class ConsoleLogger implements LoggerService {
@@ -31,6 +43,14 @@ class ConsoleLogger implements LoggerService {
     this.logLevels = levelMap[level];
   }
 
+  private write(method: ConsoleMethod, text: string): void {
+    if (logSink) {
+      logSink(`${text}\n`);
+    } else {
+      console[method](text);
+    }
+  }
+
   private logFormat(
       level: string,
       message: string,
@@ -55,44 +75,44 @@ class ConsoleLogger implements LoggerService {
 
   error(message: string|Error, trace?: string): void {
     if (this.logLevels.includes('error')) {
-      console.error(this.logFormat('ERROR', (message as Error)?.message ?? message, clc.bold.redBright, clc.red));
+      this.write('error', this.logFormat('ERROR', (message as Error)?.message ?? message, clc.bold.redBright, clc.red));
       if (trace ?? (message as Error)?.stack) {
-        console.error(clc.red(trace ?? (message as Error)?.stack));
+        this.write('error', clc.red(trace ?? (message as Error)?.stack));
       }
     }
   }
 
   warn(message: string): void {
     if (this.logLevels.includes('warn')) {
-      console.warn(this.logFormat('WARN', message, clc.bold.yellow, clc.yellow));
+      this.write('warn', this.logFormat('WARN', message, clc.bold.yellow, clc.yellow));
     }
   }
 
   log(message: string): void {
     if (this.logLevels.includes('log')) {
-      console.info(this.logFormat('INFO', message, clc.bold.blue, clc.cyan));
+      this.write('info', this.logFormat('INFO', message, clc.bold.blue, clc.cyan));
     }
   }
 
   debug(message: string): void {
     if (this.logLevels.includes('debug')) {
-      console.debug(this.logFormat('DEBUG', message, clc.xterm(2), clc.xterm(7)));
+      this.write('debug', this.logFormat('DEBUG', message, clc.xterm(2), clc.xterm(7)));
     }
   }
 
 
   verbose(message: string): void {
     if (this.logLevels.includes('verbose')) {
-      console.log(this.logFormat('VERBOSE', message, clc.bold.magenta, clc.xterm(7)));
+      this.write('log', this.logFormat('VERBOSE', message, clc.bold.magenta, clc.xterm(7)));
     }
   }
 
   fatal(message: string|Error, trace?: string): void {
-    console.error(this.logFormat('FATAL', (message as Error)?.message ?? message, clc.bold.redBright, clc.red));
+    this.write('error', this.logFormat('FATAL', (message as Error)?.message ?? message, clc.bold.redBright, clc.red));
     if (trace ?? (message as Error)?.stack) {
-      console.error(clc.red(trace ?? (message as Error)?.stack));
+      this.write('error', clc.red(trace ?? (message as Error)?.stack));
     }
   }
 }
 
-export {ConsoleLogger};
+export {ConsoleLogger, setLogSink};
