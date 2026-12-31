@@ -27,9 +27,8 @@ Not checked: KDE, other real desktops, packages, the systemd service, GitHub wor
 Linux code: `crates/native/src/linux`. Everything else is shared, apart from a few `cfg`.
 
 ## Left to do on any OS
-- The GitHub workflows are rewritten for Rust and pass `actionlint`, but never ran.
-- README and CONTRIBUTING describe the old app.
-- After the user has tried the new app: delete TypeScript, C++ and the yarn files. Ask first.
+- `release.yaml` is rewritten for Rust and passes `actionlint`, but never ran.
+- Release 4.0.0. The Node.js version is in the `http-remote-pc-control-nodejs` repo.
 
 ## Files that git doesn't bring
 Certificates (`certs`, `gencert`). They're private keys: never print or commit them.

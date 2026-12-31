@@ -1,4 +1,4 @@
-//! Sends the requests that the old app answered (`scripts/record-answers.ts`), and compares answers and native calls.
+//! Sends the requests that the Node.js version answered (`recorded.json`), and compares answers and native calls.
 
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};

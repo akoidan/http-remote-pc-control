@@ -7,7 +7,7 @@ One cargo workspace in `crates/`, built next to `src/`. TypeScript and C++ are d
 It starts from branch `fix-sleep-block`, see [Fixes from this branch](#fixes-from-this-branch).
 
 ## Decided
-- **Version 4.0.0** for the release, 3.0.0 for now while testing. The API itself doesn't change. The Rust hotkey-hub accepts 3 and 4, it has to be updated before the first PC is switched. The old Node hotkey-hub won't work with switched PCs.
+- **Version 4.0.0.** The API itself doesn't change. The Rust hotkey-hub accepts 3 and 4, it has to be updated before the first PC is switched. The old Node hotkey-hub won't work with switched PCs.
 - **macOS** is dropped for now and can be added later as another folder in `native`. The app doesn't start there today either.
 - **Logs** print everything as now, typed text included.
 - **Bugs** marked "fix" in [Bugs found](#bugs-found-in-the-current-code) get fixed during the rewrite, the rest stays as is.
