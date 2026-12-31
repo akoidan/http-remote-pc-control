@@ -39,7 +39,6 @@ It will output files required clients to connect to `certs/dirName`.
 `*` In ideal scenarios you can use `openssl` for mtls generation so you don't have to copy private keys over network.
 
 ### Ubuntu
- - Install dependencies: `sudo apt-get install --no-install-recommends libxcb-ewmh2 libxtst6 libxcb-ewmh2 libxcb1 libdbus-1-3`
  - Download `http-remote-pc-control.deb` from [releases](https://github.com/akoidan/http-remote-pc-control/releases).
  - Install the package: `sudo dpkg -i http-remote-pc-control.deb`
  - Start the service with the same user as the logged-in X session: `systemctl --user start http-remote-pc-control`
@@ -55,10 +54,10 @@ It will output files required clients to connect to `certs/dirName`.
  - To view logs, run: `journalctl --user -o cat -u http-remote-pc-control -f`
 
 #### Other Linux Distributions
-- You need an X11 server + XCB bindings (libX11, libXext, xcb-util-wm, xorg-setxkbmap)
+- You need an X11 session. The executable has no other dependencies.
 - Download `http-remote-pc-control.elf` from [releases](https://github.com/akoidan/http-remote-pc-control/releases).
 - Ensure the directory with the executable or project directory contains a `certs` directory with certificates
-- Run: `chmod +x http-remote-pc-control.elf && ./http-remote-pc-control.elf 5000`
+- Run: `chmod +x http-remote-pc-control.elf && ./http-remote-pc-control.elf --port 5000`
 - If you need a systemd unit, check [http-remote-pc-control.service](./packages/http-remote-pc-control.service)
 
 #### Windows
