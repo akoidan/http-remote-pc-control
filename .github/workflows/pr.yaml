@@ -12,124 +12,57 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  openapi:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v6
-        with:
-          package-manager-cache: false
-          node-version: 24
-      - name: Restore node_modules cache
-        id: cache-node
-        # DO not create cache for PRs, since they are not accessible withing different PRs
-        # Only restore them
-        uses: actions/cache/restore@v4
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('yarn.lock') }}
-      - name: Install yarn deps
-        if: steps.cache-node.outputs.cache-hit != 'true'
-        run:  yarn install --frozen-lockfile
-      - name: Generate openapi doc
-        run: yarn openapi
   lint:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          package-manager-cache: false
-          node-version: 24
-      - name: Restore node_modules cache
-        id: cache-node
-        # DO not create cache for PRs, since they are not accessible withing different PRs
-        # Only restore them
-        uses: actions/cache/restore@v4
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
         with:
-          path: node_modules
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('yarn.lock') }}
-      - name: Install yarn deps
-        if: steps.cache-node.outputs.cache-hit != 'true'
-        run:  yarn install --frozen-lockfile
-      - name: Check Eslint
-        run: yarn lint
-  win32:
-    runs-on: windows-2022
-    permissions: write-all
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v6
-        with:
-          package-manager-cache: false
-          node-version: 24
-      - name: Restore node_modules cache
-        id: cache-node
-        # DO not create cache for PRs, since they are not accessible withing different PRs
-        # Only restore them
-        uses: actions/cache/restore@v4
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('yarn.lock') }}
-      - name: Install yarn deps
-        if: steps.cache-node.outputs.cache-hit != 'true'
-        run:  yarn install --frozen-lockfile
-      - name: cmake
-        run: yarn cmake
-      - name: nest
-        run: yarn nest
-      - name: esbuild
-        run: yarn esbuild
-      - name: native
-        run: yarn native
-      - name: test
-        run: yarn test
+          shared-key: build
+          # only main saves it, PRs can't read caches of each other
+          save-if: false
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Generate openapi.json and API.md
+        run: |
+          cargo run -p api --example docs
+          git diff --exit-code docs/API.md
 
   linux:
     runs-on: ubuntu-22.04
-    permissions: write-all
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - uses: awalsh128/cache-apt-pkgs-action@latest
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
         with:
-          packages: libx11-dev libxtst-dev libxcb-ewmh-dev libxcb1-dev cmake g++ make libdbus-1-dev xvfb openbox libxkbfile-dev x11-xserver-utils
-          version: 1.0
-
-      - uses: actions/setup-node@v6
-        with:
-          package-manager-cache: false
-          node-version: 24
-      - name: Restore node_modules cache
-        id: cache-node
-        # DO not create cache for PRs, since they are not accessible withing different PRs
-        # Only restore them
-        uses: actions/cache/restore@v4
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('yarn.lock') }}
-      - name: Install yarn deps
-        if: steps.cache-node.outputs.cache-hit != 'true'
-        run:  yarn install --frozen-lockfile
-      - name: cmake
-        run: yarn cmake
-      - name: nest
-        run: yarn nest
-      - name: esbuild
-        run: yarn esbuild
-      - name: native
-        run: yarn native
-      - name: test
+          shared-key: build
+          # only main saves it, PRs can't read caches of each other
+          save-if: false
+      - run: cargo test --workspace --no-run
+      - name: Tests
         run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth openbox x11-xkb-utils
           xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" sh -c "
-          sleep 2
           openbox &
           sleep 2
-          # Set up keyboard layout configuration for XKB
-          setxkbmap -layout us,de -variant , -option grp:alt_shift_toggle
-          # Verify the layout was set
-          setxkbmap -print
-          yarn test
+          setxkbmap us,de
+          cargo test --workspace
           "
+      - run: cargo build --release
 
+  win32:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: build
+          # only main saves it, PRs can't read caches of each other
+          save-if: false
+      - run: cargo test --workspace
+      - run: cargo build --release

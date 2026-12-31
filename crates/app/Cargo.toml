@@ -1,0 +1,34 @@
+[package]
+name = "http-remote-pc-control"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "http-remote-pc-control"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+api.workspace = true
+axum.workspace = true
+axum-server = { version = "0.9", default-features = false, features = ["tls-rustls-no-provider"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+clap = { version = "4", features = ["derive"] }
+mtls.workspace = true
+native.workspace = true
+rand = "0.10"
+rustls.workspace = true
+socket2 = "0.6"
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt", "std"] }
+
+[dev-dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
+serde_json.workspace = true
+tempfile = "3"

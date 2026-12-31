@@ -1,0 +1,4 @@
+# The C runtime goes into the exe. Otherwise Windows PCs without the Visual C++ Redistributable can't start it:
+# "VCRUNTIME140.dll was not found".
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

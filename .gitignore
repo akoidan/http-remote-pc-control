@@ -21,3 +21,5 @@ coverage
 /packages/arch/http-remote-pc-control
 /.secrets
 /private.key
+
+/target
