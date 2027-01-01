@@ -1,7 +1,8 @@
-use std::path::PathBuf;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 
 use crate::config::LogLevel;
 
@@ -20,9 +21,21 @@ pub struct Args {
     /// [default: http-remote-pc-control in %APPDATA% or ~/.config]
     #[arg(long)]
     pub config_dir: Option<PathBuf>,
+    /// Set by the app itself, so that it asks Windows for administrator rights only once
+    #[arg(long, hide = true)]
+    pub restarted_as_admin: bool,
 }
 
 impl Args {
+    /// The folder is always passed, because the administrator can be another user with another %APPDATA%.
+    pub fn for_admin(&self, config_dir: &Path) -> Vec<OsString> {
+        let mut arguments = vec!["--restarted-as-admin".into(), "--config-dir".into(), config_dir.into()];
+        if let Some(level) = self.log_level.and_then(|level| level.to_possible_value()) {
+            arguments.extend(["--log-level".into(), level.get_name().into()]);
+        }
+        arguments
+    }
+
     pub fn config_dir(&self) -> Result<PathBuf> {
         if let Some(dir) = &self.config_dir {
             return std::path::absolute(dir).with_context(|| format!("Wrong path {}", dir.display()));
@@ -34,5 +47,20 @@ impl Args {
             None => std::env::home_dir().context("There is no home directory")?.join(folder),
         };
         Ok(config.join("http-remote-pc-control"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::LogLevel;
+
+    #[test]
+    fn the_admin_process_gets_the_same_settings() {
+        let args = Args::parse_from(["app", "--log-level", "debug"]);
+        let dir = Path::new("/my folder");
+        let admin = Args::parse_from([OsString::from("app")].into_iter().chain(args.for_admin(dir)));
+        assert!(admin.restarted_as_admin);
+        assert_eq!((admin.log_level, admin.config_dir.as_deref()), (Some(LogLevel::Debug), Some(dir)));
     }
 }

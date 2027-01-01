@@ -75,7 +75,7 @@ A Linux service has no terminal to ask in. To pair turn on `oneTimePassword` and
 #### Windows
  - Download `http-remote-pc-control.exe` from [releases](https://github.com/akoidan/http-remote-pc-control/releases).
  - If an antivirus deletes the file, you can allow it in **Virus & threat protection** → **Protection History** → Expand the recently blocked threat and allow it.
- - Run the executable as Administrator.
+ - Run the executable. It asks for administrator rights by itself and opens in a new window.
  - If Windows antivirus complains about security, open **Virus & threat protection** → **Virus & threat protection settings** → **Exclusions** → **Add or remove exclusions** → **Add an exclusion**.
  - If it crashes, open PowerShell and run the executable from it; it's a CLI app.
 

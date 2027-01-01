@@ -34,6 +34,10 @@ fn main() {
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio runtime");
     let result = runtime.block_on(api::with_request_id("init".into(), async {
         let (config, dir) = config?;
+        // without a terminal nobody would expect the question
+        if !args.restarted_as_admin && terminal::is_terminal() && native::restart_as_admin(&args.for_admin(&dir))? {
+            return Ok(());
+        }
         run(&config, &dir).await
     }));
     if let Err(e) = &result {

@@ -1,6 +1,7 @@
-use std::ffi::c_void;
+use std::ffi::{OsString, c_void};
+use std::os::windows::ffi::OsStrExt;
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use tracing::{debug, info, warn};
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
@@ -14,6 +15,9 @@ use windows::Win32::System::Threading::{
     PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling, SetPriorityClass,
     SetProcessInformation,
 };
+use windows::Win32::UI::Shell::{SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW};
+use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::core::{PCWSTR, w};
 
 /// Turns on colors, and turns off QuickEdit: with it a click in the console pauses the output.
 pub fn prepare_console() {
@@ -71,6 +75,50 @@ pub fn check_permissions() -> Result<()> {
     Ok(())
 }
 
+/// Windows asks the user for permission and starts this app again in a new window. False if it's admin already.
+pub fn restart_as_admin(arguments: &[OsString]) -> Result<bool> {
+    if is_elevated(unsafe { GetCurrentProcess() })? {
+        return Ok(false);
+    }
+    info!("Asking Windows for administrator rights");
+    let file: Vec<u16> = std::env::current_exe()?.as_os_str().encode_wide().chain([0]).collect();
+    let parameters = command_line(arguments);
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        // this process exits right after it
+        fMask: SEE_MASK_NOASYNC,
+        lpVerb: w!("runas"),
+        lpFile: PCWSTR(file.as_ptr()),
+        lpParameters: PCWSTR(parameters.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    unsafe { ShellExecuteExW(&mut info) }.context("This app has to be run as administrator")?;
+    Ok(true)
+}
+
+/// Windows passes all arguments as one string, with a zero at the end.
+fn command_line(arguments: &[OsString]) -> Vec<u16> {
+    let (quote, backslash) = (u16::from(b'"'), u16::from(b'\\'));
+    let mut line = Vec::new();
+    for argument in arguments {
+        line.push(quote);
+        let mut backslashes = 0;
+        for c in argument.encode_wide() {
+            if c == quote {
+                // the ones before a quote have to be doubled, and the quote itself needs one
+                line.extend(std::iter::repeat_n(backslash, backslashes + 1));
+            }
+            backslashes = if c == backslash { backslashes + 1 } else { 0 };
+            line.push(c);
+        }
+        line.extend(std::iter::repeat_n(backslash, backslashes));
+        line.extend([quote, u16::from(b' ')]);
+    }
+    line.push(0);
+    line
+}
+
 pub fn is_elevated(process: HANDLE) -> Result<bool> {
     let mut token = HANDLE::default();
     let mut elevation = TOKEN_ELEVATION::default();
@@ -99,5 +147,30 @@ pub fn wait_for_key() {
         if u32::from(records[0].EventType) == KEY_EVENT && unsafe { records[0].Event.KeyEvent }.bKeyDown.as_bool() {
             return;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::Foundation::{HLOCAL, LocalFree};
+    use windows::Win32::UI::Shell::CommandLineToArgvW;
+
+    use super::*;
+
+    #[test]
+    fn windows_splits_the_command_line_into_the_same_arguments() {
+        let arguments = ["--config-dir", r"C:\My folder\", r"C:\a", r#"say \"hi\\""#, "", "ключ"];
+        let line: Vec<u16> = [u16::from(b'a'), u16::from(b' ')]
+            .into_iter()
+            .chain(command_line(&arguments.map(OsString::from)))
+            .collect();
+        let mut count = 0;
+        let parsed: Vec<String> = unsafe {
+            let list = CommandLineToArgvW(PCWSTR(line.as_ptr()), &mut count);
+            let parsed = (1..count as usize).map(|i| (*list.add(i)).to_string().unwrap()).collect();
+            LocalFree(Some(HLOCAL(list.cast())));
+            parsed
+        };
+        assert_eq!(parsed, arguments);
     }
 }
