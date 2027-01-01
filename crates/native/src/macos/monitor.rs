@@ -44,6 +44,14 @@ pub fn to_bounds(rect: CGRect) -> Bounds {
     }
 }
 
+/// The Dock can end between two points, and windows can't cover it.
+fn inner_bounds(rect: CGRect) -> Bounds {
+    let (x, y) = (rect.origin.x.ceil(), rect.origin.y.ceil());
+    let right = (rect.origin.x + rect.size.width).floor();
+    let bottom = (rect.origin.y + rect.size.height).floor();
+    Bounds { x: x as i32, y: y as i32, width: (right - x) as i32, height: (bottom - y) as i32 }
+}
+
 /// Without the menu bar and the Dock, and the scale. Nothing if AppKit doesn't know this display yet.
 pub fn work_area(display: Bounds) -> Option<(Bounds, f64)> {
     run_on_main(|main_thread| find_screen(display, main_thread))
@@ -55,8 +63,24 @@ fn find_screen(display: Bounds, main_thread: MainThreadMarker) -> Option<(Bounds
     let first = screens.firstObject()?.frame();
     let flip = |mut rect: CGRect| {
         rect.origin.y = first.size.height - rect.origin.y - rect.size.height;
-        to_bounds(rect)
+        rect
     };
-    let screen = screens.iter().find(|screen| flip(screen.frame()) == display)?;
-    Some((flip(screen.visibleFrame()), screen.backingScaleFactor()))
+    let screen = screens.iter().find(|screen| to_bounds(flip(screen.frame())) == display)?;
+    Some((inner_bounds(flip(screen.visibleFrame())), screen.backingScaleFactor()))
+}
+
+#[cfg(test)]
+mod tests {
+    use objc2_core_foundation::{CGPoint, CGSize};
+
+    use super::*;
+
+    #[test]
+    fn the_work_area_never_covers_the_dock() {
+        let rect = |x, y, width, height| CGRect { origin: CGPoint { x, y }, size: CGSize { width, height } };
+        let area = inner_bounds(rect(0.0, 25.0, 1024.0, 683.5));
+        assert_eq!(area, Bounds { x: 0, y: 25, width: 1024, height: 683 });
+        let area = inner_bounds(rect(60.5, -1055.0, 1859.5, 1055.0));
+        assert_eq!(area, Bounds { x: 61, y: -1055, width: 1859, height: 1055 });
+    }
 }
