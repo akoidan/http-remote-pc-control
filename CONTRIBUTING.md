@@ -7,7 +7,6 @@
 
 ## Commands
 ```bash
-cargo run -- --generate                      # create certificates, once
 cargo run                                    # run the server
 cargo test --workspace                       # on Linux needs X and a window manager, see .github/workflows/pr.yaml
 cargo clippy --workspace --all-targets       # must have no warnings
@@ -19,12 +18,14 @@ cargo run -p api --example docs              # openapi/openapi.json and docs/API
 ## Crates
 | Crate | Job |
 |---|---|
-| `app` | command line, logs, startup, https server. The binary is `http-remote-pc-control` |
+| `app` | command line, `config.json`, logs, startup, the Accept question, HTTPS and iroh servers. The binary is `http-remote-pc-control` |
 | `api` | all endpoints: request types with their limits, controllers and services |
 | `native` | calls to the OS: `win32` and `linux` with the same functions |
-| `mtls` | creates and reads the certificates |
+| `identity` | keys, the ID, allowed keys, the one-time password and TLS. hotkey-hub has a copy, both must calculate the same |
 
-See [docs/rust-migration.md](docs/rust-migration.md) for the reasons behind the architecture.
+See [docs/rust-migration.md](docs/rust-migration.md) for the reasons behind the architecture, and [the decision about keys and pairing](https://github.com/akoidan/hotkey-hub/blob/main/docs/adr/0001-connect-pcs-with-iroh.md).
+
+Every endpoint except `/connect` needs a paired key. New ones go to `protected_routes` in `crates/api/src/lib.rs`, a test checks all of them.
 
 ## Changing the API
 1. Request types are structs in `crates/api/src`. Validation, `openapi.json` and `docs/API.md` all come from them.

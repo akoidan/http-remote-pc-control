@@ -18,6 +18,8 @@ const ALL_TRIES: u32 = 10;
 /// How long the one-time password works.
 const ATTEMPT: Duration = Duration::from_secs(120);
 const ANSWER: Duration = Duration::from_secs(60);
+/// Every attempt is logged, and nobody should be able to flood the log.
+const PAUSE: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Decision {
@@ -64,6 +66,7 @@ struct State {
     enabled: bool,
     wrong: u32,
     attempt: Option<Attempt>,
+    last_start: Option<Instant>,
 }
 
 #[derive(Clone)]
@@ -88,7 +91,7 @@ impl ConnectService {
         allowed: Arc<KeyFolder>,
         ui: Arc<dyn PairingUi>,
     ) -> Self {
-        let state = Mutex::new(State { enabled: settings.enabled, wrong: 0, attempt: None });
+        let state = Mutex::new(State { enabled: settings.enabled, wrong: 0, attempt: None, last_start: None });
         Self(Arc::new(Inner { settings, id, key, allowed, ui, state, turned_off: Notify::new() }))
     }
 
@@ -110,6 +113,13 @@ impl ConnectService {
         if state.attempt.as_ref().is_some_and(|a| a.asking || (a.key != *key && a.until > Instant::now())) {
             return Err(ApiError::new(StatusCode::CONFLICT, "Another PC is pairing with this one, try again later"));
         }
+        if state.last_start.is_some_and(|last| last.elapsed() < PAUSE) {
+            return Err(ApiError::new(
+                StatusCode::TOO_MANY_REQUESTS,
+                "Too many attempts to pair, try again in a second",
+            ));
+        }
+        state.last_start = Some(Instant::now());
         let who = who(&body.name, key);
         let password = self.0.settings.one_time_password.then(|| format!("{:06}", rand::random_range(0..1_000_000)));
         info!("{who} wants to pair");

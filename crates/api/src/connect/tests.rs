@@ -81,6 +81,7 @@ impl Pc {
     }
 
     async fn connect(&self) -> (u16, Value) {
+        tokio::time::sleep(Duration::from_secs(1)).await;
         self.post(HUB, "/connect", json!({"name": "main-pc"})).await
     }
 
@@ -125,7 +126,7 @@ fn wrong(password: &str) -> String {
     if password == "000000" { "000001".to_owned() } else { "000000".to_owned() }
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn every_endpoint_except_connect_needs_a_known_key() {
     let pc = Pc::new(false, false, []);
     pc.allowed.save("main-pc", &key(HUB)).unwrap();
@@ -150,7 +151,7 @@ async fn every_endpoint_except_connect_needs_a_known_key() {
     assert_eq!(pc.send(Some(peer(Some(HUB), false)), Method::GET, "/app/ping", json!({})).await.0, 200);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn by_default_the_user_accepts() {
     let pc = Pc::new(false, false, [Some(Decision::Decline), Some(Decision::Accept)]);
     assert_eq!(pc.post(HUB, "/connect/accept", json!({})).await.0, 401); // without /connect
@@ -206,22 +207,23 @@ async fn a_one_time_password_is_checked_before_the_question() {
     assert_eq!(pc.post(HUB, "/connect/password", json!({"message": "00"})).await.0, 401);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn the_right_password_is_enough_with_auto_accept() {
     let pc = Pc::new(true, true, []);
     pc.connect().await;
+    assert_eq!(pc.post(HUB, "/connect", json!({"name": "main-pc"})).await.0, 429);
     let (status, _, proved) = pc.accept_with(&pc.last_password()).await;
     assert!(status == 200 && proved && pc.is_paired());
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn auto_accept_without_a_password_still_asks() {
     let pc = Pc::new(false, true, [Some(Decision::Decline)]);
     pc.connect().await;
     assert_eq!(pc.post(HUB, "/connect/accept", json!({})).await.0, 403);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn guessing_turns_pairing_off() {
     let pc = Pc::new(true, true, []);
     for attempt in 0..4 {
@@ -238,7 +240,7 @@ async fn guessing_turns_pairing_off() {
     assert!(!pc.is_paired());
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn names_that_could_leave_the_folder_are_refused() {
     let pc = Pc::new(false, false, []);
     for name in ["../x", "a b", "", "a\x1b[0m"] {

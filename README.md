@@ -15,56 +15,64 @@ You can also use [hotkey-hub](https://github.com/akoidan/hotkey-hub) for managin
 
 ## Get started
 
-### Certificates
-The client and server rely on [mutual TLS authentication](https://www.cloudflare.com/learning/access-management/what-is-mutual-tls/).
-In order to generate certificate use:
+### Who can control this PC
+Only PCs whose public keys are saved in `%APPDATA%/http-remote-pc-control/allowed`, where `APPDATA` is `$XDG_CONFIG_HOME` (or `~/.config` if it's not set) on linux and `C:\Users\<username>\AppData\Roaming` on Windows. The directory can be changed with `--config-dir`.
 
+**hotkey-hub:** start http-remote-pc-control, its title shows the ID of this PC. Then run on the other PC:
 ```bash
-http-remote-pc-control --generate
+hotkey-hub --pair K7QM-2XRD
 ```
+A question appears here. Compare the code in it with the title of hotkey-hub and select Accept.
 
-This will generate `%APPDATA%/http-remote-pc-control/certs`, where `APPDATA` is `~/.config` on linux and `C:\Users\<username>\AppData\Roaming` on Windows:
- - `certs/ca-cert.pem`, `certs/key.pem`, `certs/cert.pem` files that http server will use.
- - `certs/ca/ca-cert.pem` and `certs/ca/ca-key.pem` certificate authority (CA) for further MTLS client generation
- - `certs/client/ca-cert.pem`, `certs/client/key.pem`, `certs/client/cert.pem` files for the http client you can use. Copy them to your client `*`
-
-For further client generation you can use
-
+**Other programs, like Postman or curl:** make a key and a certificate, and put the public key into `allowed`:
 ```bash
-http-remote-pc-control --create-client-tls dirName
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 36500 -subj /CN=my-script -keyout my-script.key -out my-script.crt
+openssl pkey -in my-script.key -pubout -out my-script.pub # copy it to allowed/my-script.pub
 ```
+The server's own certificate for them is `https.crt` in the same directory.
 
-It will output files required clients to connect to `certs/dirName`. 
+To take away the access delete the file in `allowed`, a restart isn't needed.
 
-`*` In ideal scenarios you can use `openssl` for mtls generation so you don't have to copy private keys over network.
+### Settings
+`%APPDATA%/http-remote-pc-control/config.json` is created at the first start:
+
+| Setting | Default | |
+|---|---|---|
+| `id` | random | Other PCs find this one by it. Delete the line to get a new one |
+| `port` | `5000` | TCP for HTTPS and UDP for iroh |
+| `logLevel` | `"log"` | `fatal`, `error`, `warn`, `log`, `debug` or `verbose`. `--log-level` wins over it |
+| `iroh` | `true` | PCs from other networks can connect, see [NAT](#nat) |
+| `pairing` | `true` | New PCs can ask for access. Paired ones always work |
+| `oneTimePassword` | `false` | Shows 6 digits that have to be typed on the other PC, and only then asks |
+| `autoAccept` | `false` | Doesn't ask if the one-time password is right. Needs `oneTimePassword` |
+
+A Linux service has no terminal to ask in. To pair turn on `oneTimePassword` and `autoAccept`, the digits are in its log. You can turn them off afterwards.
 
 ### Ubuntu
  - Install dependencies: `sudo apt-get install --no-install-recommends libxcb-ewmh2 libxtst6 libxcb-ewmh2 libxcb1 libdbus-1-3`
  - Download `http-remote-pc-control.deb` from [releases](https://github.com/akoidan/http-remote-pc-control/releases).
  - Install the package: `sudo dpkg -i http-remote-pc-control.deb`
  - Start the service with the same user as the logged-in X session: `systemctl --user start http-remote-pc-control`
- - You will find certificates in `~/.config/http-remote-pc-control/certs`
+ - You will find the settings in `~/.config/http-remote-pc-control/config.json`
  - You will find OpenAPI documentation in `/usr/share/http-remote-pc-control/openapi.json`
  - To view logs, run: `journalctl --user -o cat -u http-remote-pc-control -f`
 
 #### Arch Linux
  - Install the package with `yay` or `paru` from AUR: `yay -S http-remote-pc-control`
  - Start the service with the same user as the logged-in X session: `systemctl --user start http-remote-pc-control`
- - You will find certificates in `~/.config/http-remote-pc-control/certs`
+ - You will find the settings in `~/.config/http-remote-pc-control/config.json`
  - You will find OpenAPI documentation in `/usr/share/http-remote-pc-control/openapi.json`
  - To view logs, run: `journalctl --user -o cat -u http-remote-pc-control -f`
 
 #### Other Linux Distributions
 - You need an X11 server + XCB bindings (libX11, libXext, xcb-util-wm, xorg-setxkbmap)
 - Download `http-remote-pc-control.elf` from [releases](https://github.com/akoidan/http-remote-pc-control/releases).
-- Ensure the directory with the executable or project directory contains a `certs` directory with certificates
-- Run: `chmod +x http-remote-pc-control.elf && ./http-remote-pc-control.elf 5000`
+- Run: `chmod +x http-remote-pc-control.elf && ./http-remote-pc-control.elf`
 - If you need a systemd unit, check [http-remote-pc-control.service](./packages/http-remote-pc-control.service)
 
 #### Windows
  - Download `http-remote-pc-control.exe` from [releases](https://github.com/akoidan/http-remote-pc-control/releases).
  - If an antivirus deletes the file, you can allow it in **Virus & threat protection** → **Protection History** → Expand the recently blocked threat and allow it.
- - Ensure the directory with the executable or project directory contains a `certs` directory with certificates (see steps above).
  - Run the executable as Administrator.
  - If Windows antivirus complains about security, open **Virus & threat protection** → **Virus & threat protection settings** → **Exclusions** → **Add or remove exclusions** → **Add an exclusion**.
  - If it crashes, open PowerShell and run the executable from it; it's a CLI app.
@@ -75,7 +83,7 @@ Open admin powerhsell and insert this code (replace according comments)
 ```ps1
 # Replace this path to where exe file is stored
 $ProgramPath = "C:\Users\death\Downloads\app.exe"
-# Replace this path to where you have cert directory and config directory
+# Any existing folder
 $WorkingDir  = "C:\Users\death\Downloads"
 $TaskName    = "RemotePcControl"
 
@@ -95,7 +103,7 @@ Register-ScheduledTask -TaskName $TaskName `
 ```
 
 ## Client Example
-You can call the API programmatically via HTTPS by providing the client private key, CA certificate, and client certificate that was signed with the CA certificate. The server uses a certificate that was also signed by the CA.
+You can call the API programmatically via HTTPS with the files from [Who can control this PC](#who-can-control-this-pc).
 You can also find more example on [GitHub Pages](https://akoidan.github.io/http-remote-pc-control/)
 
 ```typescript
@@ -109,11 +117,11 @@ import { readFile } from 'fs/promises';
   let data = '';
   const req = request({
     agent: new Agent({
-      cert: await readFile('./gencert/client/cert.pem', 'utf8'),
-      key: await readFile('./gencert/client/key.pem', 'utf8'),
-      ca: await readFile('./gencert/client/ca-cert.pem', 'utf8'),
-      rejectUnauthorized: true, // force to fail upon wrong public keys
-      checkServerIdentity: () => undefined, // we don't care about domain name, since we rely on PK in mtls
+      cert: await readFile('./my-script.crt', 'utf8'),
+      key: await readFile('./my-script.key', 'utf8'),
+      ca: await readFile('./https.crt', 'utf8'),
+      rejectUnauthorized: true, // only trust https.crt
+      checkServerIdentity: () => undefined, // its name is localhost
     }),
     port: 5000,
     host: 'localhost', // replace with remote IP
@@ -139,10 +147,9 @@ import { readFile } from 'fs/promises';
 ```
 
 ### NAT
-If your current PC doesn't have a static IP or is behind [NAT](https://en.wikipedia.org/wiki/Network_address_translation), you can use a VPN or third-party services like [ngrok](https://ngrok.com/), [localtunnel](https://github.com/localtunnel/localtunnel), or [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) to expose it to the internet. Example with ngrok:
-```bash
-ngrok http 5000
-```
+hotkey-hub can connect from other networks without an open port: it uses [iroh](https://github.com/n0-computer/iroh) if the PC is addressed by its ID.
+iroh's public servers help the PCs to find each other. The connection is direct if that's possible, otherwise encrypted data goes through their relay.
+Other programs need a VPN or an open port.
 
 ### Help
 The app allows minimal configuration. Check the following command for options:
