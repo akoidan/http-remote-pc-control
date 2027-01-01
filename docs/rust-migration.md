@@ -42,7 +42,7 @@ It starts from branch `fix-sleep-block`, see [Fixes from this branch](#fixes-fro
   - `--port` (5000), `--cert-dir`, `--log-level` (`log`), `--help`, `--version`
 - **Certificates:** same folders and file names. Certificates are still required. The existing ones keep working, so nobody has to generate them again, see [Certificates](#certificates).
 - **Windows:** still refuses to start without Administrator, and waits for a key after a fatal error.
-- **Timing:** the 100 ms pauses after each key, the 50 ms after a layout change, and the mouse curve.
+- **Timing:** the 100 ms pauses after each key (shortened later, see `keyboard/service.rs`), the 50 ms after a layout change, and the mouse curve.
 
 ## Crates
 12 Nest modules become 4 crates. Most modules are one controller and one service, too small for a crate each.
@@ -112,7 +112,7 @@ pub struct KeyPressRequest {
 - removes number formats like `double` and the "or null" of optional fields
 - adds `x-request-id` to every endpoint, and fixes the descriptions of bodies and answers
 
-One exception: `duration` is documented with a default of 50, but the app doesn't apply it, the key is only tapped. The docs must stay the same, so this default is written for the docs only.
+One exception: `duration` is documented with a default of 50, but the app doesn't apply it, the key is only tapped. The docs must stay the same, so this default was written for the docs only. Since then the app applies it too.
 
 ### API.md
 New, this project has no Markdown docs today. The command that writes `openapi.json` also turns it into `docs/API.md`: every endpoint with its fields, types, limits, defaults and descriptions. It's never edited by hand. CI generates it again and fails if the committed file is different. Not tried yet.

@@ -2,6 +2,7 @@
 
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use anyhow::{Result, bail, ensure};
 use api::{ExecuteService, LaunchExeRequest, NativeThread};
@@ -42,6 +43,7 @@ impl KeyboardNative for Fake {
     }
 
     fn key_toggle(&self, key: &str, down: bool) -> Result<()> {
+        ensure!(key != "fn", "Key fn has no code");
         self.call(json!(["keyToggle", key, [], down]))
     }
 
@@ -190,6 +192,16 @@ async fn send(method: &str, path: &str, content_type: Option<&str>, body: &str) 
     (status, body, calls)
 }
 
+/// Without a duration a key used to be released at once, now it's down for 50 ms.
+fn without_taps(calls: &Value) -> Value {
+    let calls = calls.as_array().unwrap().iter();
+    let toggles = calls.flat_map(|call| match call[0].as_str() {
+        Some("keyTap") => [true, false].map(|down| json!(["keyToggle", call[1], call[2], down])).to_vec(),
+        _ => vec![call.clone()],
+    });
+    toggles.collect()
+}
+
 /// JavaScript has one type for numbers. Fractions of coordinates used to be cut off in C++, now before it.
 fn normalize(value: &Value, cut_off: bool) -> Value {
     match value {
@@ -252,7 +264,7 @@ async fn answers_are_the_same_as_before() {
         if was != (status, normalize(&body, false)) {
             differences.push(format!("{name}: was {} {expected}, now {status} {body}", was.0));
         }
-        if normalize(&case["calls"], false) != normalize(&calls, false) {
+        if normalize(&without_taps(&case["calls"]), false) != normalize(&calls, false) {
             differences.push(format!("{name}: called {}, now {calls}", case["calls"]));
         }
     }
@@ -293,8 +305,110 @@ async fn held_keys_are_released_after_an_error() {
     let (status, body, calls) = send("POST", "/keyboard/key-press", Some("application/json"), body).await;
     let message = "Unable to execute keyPress because Key fn has no code";
     assert_eq!((status, body["message"].as_str()), (400, Some(message)));
-    let expected = json!([["keyToggle", "alt", [], true], ["keyTap", "a", []], ["keyToggle", "alt", [], false]]);
+    let expected = json!([
+        ["keyToggle", "alt", [], true],
+        ["keyToggle", "a", [], true],
+        ["keyToggle", "a", [], false],
+        ["keyToggle", "alt", [], false],
+    ]);
     assert_eq!(calls, expected);
+}
+
+/// Sends the requests at the same time to one server, returns the calls.
+async fn send_together(requests: &[(&str, &str)]) -> Value {
+    let fake = Fake::default();
+    let native = fake.clone();
+    let native = NativeThread::start(|| Ok(Box::new(native))).unwrap();
+    let router = paired::router(native, Arc::new(fake.clone()));
+    let mut running = Vec::new();
+    for (path, body) in requests {
+        let request = Request::post(*path).header("content-type", "application/json");
+        let request = request.body(Body::from((*body).to_owned())).unwrap();
+        running.push(tokio::spawn(router.clone().oneshot(request)));
+        // the next one arrives while this one is still running
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    for response in running {
+        assert_eq!(response.await.unwrap().unwrap().status(), 204);
+    }
+    fake.0.lock().unwrap().clone().into()
+}
+
+#[tokio::test]
+async fn other_keys_wait_until_held_keys_are_released() {
+    let calls = send_together(&[
+        ("/keyboard/key-press", r#"{"keys": ["a"], "holdKeys": ["alt"]}"#),
+        ("/keyboard/key-press", r#"{"keys": ["b"]}"#),
+        ("/keyboard/key-press", r#"{"keys": ["c"], "holdKeys": ["control"]}"#),
+        ("/keyboard/type-text", r#"{"text": "d"}"#),
+        ("/keyboard/type-text", r#"{"text": "e", "keyDelay": 5}"#),
+    ])
+    .await;
+    let expected = json!([
+        ["keyToggle", "alt", [], true],
+        ["keyToggle", "a", [], true],
+        ["keyToggle", "a", [], false],
+        ["keyToggle", "alt", [], false],
+        ["keyToggle", "b", [], true],
+        ["keyToggle", "b", [], false],
+        ["keyToggle", "control", [], true],
+        ["keyToggle", "c", [], true],
+        ["keyToggle", "c", [], false],
+        ["keyToggle", "control", [], false],
+        ["typeString", "d"],
+        ["typeString", "e"],
+    ]);
+    assert_eq!(calls, expected);
+}
+
+#[tokio::test]
+async fn held_keys_wait_until_other_keys_are_released() {
+    let calls = send_together(&[
+        ("/keyboard/key-press", r#"{"keys": ["a"], "duration": 200}"#),
+        ("/keyboard/key-press", r#"{"keys": ["b"], "holdKeys": ["alt"]}"#),
+    ])
+    .await;
+    let expected = json!([
+        ["keyToggle", "a", [], true],
+        ["keyToggle", "a", [], false],
+        ["keyToggle", "alt", [], true],
+        ["keyToggle", "b", [], true],
+        ["keyToggle", "b", [], false],
+        ["keyToggle", "alt", [], false],
+    ]);
+    assert_eq!(calls, expected);
+}
+
+#[tokio::test]
+async fn keys_without_held_keys_dont_wait() {
+    let calls = send_together(&[
+        ("/keyboard/key-press", r#"{"keys": ["a"], "duration": 200}"#),
+        ("/keyboard/key-press", r#"{"keys": ["b"]}"#),
+    ])
+    .await;
+    let expected = json!([
+        ["keyToggle", "a", [], true],
+        ["keyToggle", "b", [], true],
+        ["keyToggle", "b", [], false],
+        ["keyToggle", "a", [], false],
+    ]);
+    assert_eq!(calls, expected);
+}
+
+#[tokio::test(start_paused = true)]
+async fn keys_are_pressed_as_fast_as_by_a_person() {
+    for (body, expected) in [
+        (r#"{"keys": ["c"]}"#, 90),
+        (r#"{"keys": ["c"], "holdKeys": ["control"]}"#, 140),
+        (r#"{"keys": ["c"], "holdKeys": ["control", "alt"]}"#, 160),
+        (r#"{"keys": ["c"], "holdKeys": ["control"], "duration": 100}"#, 190),
+    ] {
+        let start = tokio::time::Instant::now();
+        assert_eq!(send("POST", "/keyboard/key-press", Some("application/json"), body).await.0, 204);
+        let took = start.elapsed().as_millis();
+        // every pause can be a millisecond longer
+        assert!((expected..expected + 10).contains(&took), "{body} took {took} ms");
+    }
 }
 
 #[tokio::test(start_paused = true)]

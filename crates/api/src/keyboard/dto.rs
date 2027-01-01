@@ -174,7 +174,6 @@ pub struct KeyPressRequest {
     #[garde(length(min = 1))]
     pub keys: Vec<Key>,
     /// Duration of key beeing presssed
-    // without it the key is only tapped, the default was always only in the docs
     #[garde(range(min = 50.0))]
     #[schemars(extend("default" = 50))]
     pub duration: Option<f64>,
