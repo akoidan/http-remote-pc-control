@@ -7,6 +7,7 @@ http-remote-pc-control is rewritten from NestJS + C++ to Rust in `crates`, on th
 
 - **Windows:** all endpoints have real tests. The answers were compared with the old app, `openapi.json` is the same except the version.
 - **Linux:** all tests of the workspace pass on Alpine in WSL with a virtual screen (Xvfb + Openbox): certificates, server, API, windows, focus, keys, layouts, mouse, processes. The app exits with 1 when the X server goes away.
+- **Arch Linux:** all tests of the workspace pass with Xvfb + Openbox on 2026-12-31. hotkey-hub 4.0.0 loads every Lua config of hotkey-example-configs against this app.
 
 Not checked: KDE, other real desktops, packages, the systemd service, GitHub workflows, hotkey-hub with a real Linux PC.
 
@@ -22,7 +23,7 @@ Not checked: KDE, other real desktops, packages, the systemd service, GitHub wor
 5. `systemctl --user` with the service: starts after login, restarts when the X server goes away.
 6. As root: upload a file with `X-File-User`, see `docs/API.md`. Giving files to another user was never run.
 7. hotkey-hub from another PC. Version 4.x.x needs the updated hotkey-hub.
-8. Packages: `packages/arch/PKGBUILD` and `packages/debian/control` still list `libxtst`, `xcb` and `dbus` libraries. The Rust app doesn't use them.
+8. Packages: install the 4.0.0 package from AUR and the `.deb`, and check the service starts.
 
 Linux code: `crates/native/src/linux`. Everything else is shared, apart from a few `cfg`.
 

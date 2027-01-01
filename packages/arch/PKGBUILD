@@ -9,9 +9,8 @@ arch=('x86_64')
 url="https://github.com/akoidan/http-remote-pc-control"
 license=('MIT')
 depends=(
-  'libxtst'
-  'xcb-util-wm'
-  'dbus'
+  gcc-libs
+  glibc
 )
 install=http-remote-pc-control.install
 
