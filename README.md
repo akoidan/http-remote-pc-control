@@ -41,6 +41,7 @@ To take away the access delete the file in `allowed`, a restart isn't needed.
 | Setting | Default | |
 |---|---|---|
 | `id` | random | Other PCs find this one by it. Delete the line to get a new one |
+| `title` | `"http-remote-pc-control"` | Title of the window, after the ID: `[K7QM-2XRD] Living room` |
 | `port` | `5000` | TCP for HTTPS and UDP for iroh |
 | `logLevel` | `"log"` | `fatal`, `error`, `warn`, `log`, `debug` or `verbose`. `--log-level` wins over it |
 | `iroh` | `true` | PCs from other networks can connect, see [NAT](#nat) |

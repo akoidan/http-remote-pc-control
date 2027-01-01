@@ -25,6 +25,8 @@ pub enum LogLevel {
 pub struct Config {
     /// Used to find this PC. A new one is made if it's missing.
     pub id: String,
+    /// Shown in the title of the window, after the ID.
+    pub title: String,
     /// TCP for HTTPS and UDP for iroh.
     pub port: u16,
     pub log_level: LogLevel,
@@ -38,6 +40,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             id: String::new(),
+            title: "http-remote-pc-control".to_owned(),
             port: 5000,
             log_level: LogLevel::Log,
             iroh: true,
@@ -107,7 +110,10 @@ mod tests {
         assert_eq!((config.port, config.log_level), (5000, LogLevel::Log));
         let text = fs::read_to_string(&path).unwrap();
         assert!(
-            text.starts_with(&format!("{{\n  \"id\": \"{}\",\n  \"port\": 5000,\n  \"logLevel\": \"log\",", config.id))
+            text.starts_with(&format!(
+                "{{\n  \"id\": \"{}\",\n  \"title\": \"http-remote-pc-control\",\n  \"port\": 5000,\n  \"logLevel\": \"log\",",
+                config.id
+            ))
         );
         assert_eq!(Config::load_or_create(&path).unwrap(), config);
     }
@@ -116,10 +122,16 @@ mod tests {
     fn only_a_missing_id_is_added() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("config.json");
-        fs::write(&path, "\u{feff}{\"port\": 6000, \"iroh\": false}").unwrap();
+        fs::write(&path, "\u{feff}{\"title\": \"Living room\", \"port\": 6000, \"iroh\": false}").unwrap();
         let config = Config::load_or_create(&path).unwrap();
-        assert_eq!((config.port, config.iroh, config.pairing), (6000, false, true));
-        let expected = format!("{{\n  \"id\": \"{}\",\n  \"port\": 6000,\n  \"iroh\": false\n}}\n", config.id);
+        assert_eq!(
+            (config.title.as_str(), config.port, config.iroh, config.pairing),
+            ("Living room", 6000, false, true)
+        );
+        let expected = format!(
+            "{{\n  \"id\": \"{}\",\n  \"title\": \"Living room\",\n  \"port\": 6000,\n  \"iroh\": false\n}}\n",
+            config.id
+        );
         assert_eq!(fs::read_to_string(&path).unwrap(), expected);
     }
 
