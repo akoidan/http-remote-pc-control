@@ -3,7 +3,7 @@ class HttpRemotePcControl < Formula
   homepage "https://github.com/akoidan/http-remote-pc-control"
   # the release workflow updates the version and the checksum
   url "https://github.com/akoidan/http-remote-pc-control/releases/download/v4.2.0/http-remote-pc-control.macos"
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  sha256 "79aebe5e1d4bed6c1182f5fe71f9aca88a7a9bda92950f063c7da6cee03b98ec"
   license "MIT"
 
   depends_on :macos
