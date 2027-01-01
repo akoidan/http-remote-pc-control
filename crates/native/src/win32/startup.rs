@@ -19,6 +19,11 @@ use windows::Win32::UI::Shell::{SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecut
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{PCWSTR, w};
 
+/// Only macOS needs the main thread for itself.
+pub fn run_app(app: impl FnOnce() + Send + 'static) {
+    app();
+}
+
 /// Turns on colors, and turns off QuickEdit: with it a click in the console pauses the output.
 pub fn prepare_console() {
     for output in [STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {

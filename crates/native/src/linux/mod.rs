@@ -1,4 +1,3 @@
-pub mod file;
 mod key_names;
 mod keyboard;
 mod keyboard_layout;

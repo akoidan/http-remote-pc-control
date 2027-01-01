@@ -758,7 +758,7 @@
                   "contentType": "application/octet-stream",
                   "headers": {
                     "x-file-mode": {
-                      "description": "Permissions like in chmod, e.g. 755. Only for Linux",
+                      "description": "Permissions like in chmod, e.g. 755. Only for Linux and macOS",
                       "style": "simple",
                       "schema": {
                         "type": "string",
@@ -766,7 +766,7 @@
                       }
                     },
                     "x-file-user": {
-                      "description": "Name of the user who will own the file and the folders created for it. By default it's the user who runs this app. On Linux only root can choose another one",
+                      "description": "Name of the user who will own the file and the folders created for it. By default it's the user who runs this app. On Linux and macOS only root can choose another one",
                       "style": "simple",
                       "schema": {
                         "type": "string",
@@ -941,7 +941,7 @@
           "description": "The host address of the server"
         },
         "port": {
-          "default": "5000",
+          "default": "5525",
           "description": "The port the server is running on"
         }
       }

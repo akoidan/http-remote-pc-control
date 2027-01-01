@@ -1,0 +1,50 @@
+/// Names of Apple's layouts that fit best, and the language. The API has names of countries and languages.
+pub fn wanted(name: &str) -> (&[&str], &str) {
+    match name {
+        "us" | "en" | "za" | "ph" | "sg" | "ng" | "ke" => (&["US", "ABC"], "en"),
+        "gb" => (&["British"], "en"),
+        "au" | "nz" => (&["Australian"], "en"),
+        "ie" => (&["Irish"], "en"),
+        "at" => (&["Austrian"], "de"),
+        "ch" | "li" => (&["SwissGerman"], "de"),
+        "lu" => (&["SwissFrench"], "fr"),
+        "be" => (&["Belgian"], "nl"),
+        "mc" | "sn" | "bf" | "ci" | "gn" | "td" | "cf" | "cm" | "cg" | "cd" | "mg" | "dj" => (&[], "fr"),
+        "mx" | "cl" | "ve" | "pe" | "ec" | "uy" | "py" | "bo" => (&["LatinAmerican"], "es"),
+        "sm" | "va" => (&[], "it"),
+        "no" => (&[], "nb"),
+        "dk" => (&[], "da"),
+        "cz" => (&[], "cs"),
+        "ba" => (&["Croatian"], "bs"),
+        "rs" | "me" => (&[], "sr"),
+        "md" => (&[], "ro"),
+        "ee" => (&[], "et"),
+        "by" => (&[], "be"),
+        "ua" => (&[], "uk"),
+        "kz" => (&[], "kk"),
+        "kg" => (&[], "ky"),
+        "tj" => (&[], "tg"),
+        "tm" => (&[], "tk"),
+        "gr" => (&[], "el"),
+        "ae" | "bh" | "dz" | "eg" | "iq" | "jo" | "kw" | "ly" | "ma" | "om" | "qa" | "sa" | "sy" | "tn" | "ye" => {
+            (&[], "ar")
+        }
+        "ir" => (&[], "fa"),
+        "pk" => (&[], "ur"),
+        "il" => (&[], "he"),
+        "cn" | "zh" => (&[], "zh-Hans"),
+        "tw" | "hk" | "mo" => (&[], "zh-Hant"),
+        "jp" => (&[], "ja"),
+        "kr" => (&[], "ko"),
+        "vn" => (&[], "vi"),
+        "kh" => (&[], "km"),
+        "mm" => (&[], "my"),
+        "bd" => (&[], "bn"),
+        "in" => (&[], "hi"),
+        "lk" => (&[], "si"),
+        "tz" => (&[], "sw"),
+        // Malaysia, not Burmese
+        "my" => (&[], "ms"),
+        _ => (&[], name),
+    }
+}

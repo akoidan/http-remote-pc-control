@@ -3,14 +3,25 @@
 #[cfg(target_os = "linux")]
 #[path = "linux/mod.rs"]
 mod os;
+#[cfg(target_os = "macos")]
+#[path = "macos/mod.rs"]
+mod os;
 #[cfg(windows)]
 #[path = "win32/mod.rs"]
 mod os;
 
 mod model;
+#[cfg(unix)]
+mod unix;
 
 pub use model::*;
+#[cfg(windows)]
 pub use os::file::{set_file_mode, set_file_owner};
 pub use os::module::create;
+#[cfg(windows)]
 pub use os::process::{detach, find_pid_by_name, kill_by_name, kill_by_pid};
-pub use os::startup::{check_permissions, prepare_console, prepare_process, restart_as_admin, wait_for_key};
+pub use os::startup::{check_permissions, prepare_console, prepare_process, restart_as_admin, run_app, wait_for_key};
+#[cfg(unix)]
+pub use unix::file::{set_file_mode, set_file_owner};
+#[cfg(unix)]
+pub use unix::process::{detach, find_pid_by_name, kill_by_name, kill_by_pid};

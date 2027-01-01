@@ -7,7 +7,7 @@ use anyhow::{Context, Result, ensure};
 use rcgen::{KeyPair, PublicKeyData};
 use sha2::{Digest, Sha256};
 
-use crate::Id;
+use crate::id::groups;
 
 const PRIVATE: &str = "PRIVATE KEY";
 const PUBLIC: &str = "PUBLIC KEY";
@@ -79,10 +79,10 @@ impl PublicKey {
         pem(PUBLIC, self.0.clone())
     }
 
-    /// `9FTA-M4XC`, for people to compare.
+    /// `9FTA-M4XC-7KQD`: 60 bits, for people to compare. Longer than an ID, so that nobody types it instead of one.
     pub fn fingerprint(&self) -> String {
         let hash = Sha256::digest(&self.0);
-        Id::from_bytes([hash[0], hash[1], hash[2], hash[3], hash[4]]).to_string()
+        groups::<3>(&hash[..8])
     }
 
     pub(crate) fn bytes(&self) -> &[u8] {

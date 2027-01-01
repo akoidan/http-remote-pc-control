@@ -2,13 +2,14 @@
 
 ## Prerequisites
 - [Rust](https://rustup.rs/), stable
-- A C compiler: Visual Studio Build Tools with "Desktop development with C++" on Windows, `gcc` on Linux
-- X11 on Linux. macOS isn't supported, the [Node.js version](https://github.com/akoidan/http-remote-pc-control-nodejs) is the last one that runs there.
+- A C compiler: Visual Studio Build Tools with "Desktop development with C++" on Windows, `gcc` on Linux, `xcode-select --install` on macOS
+- X11 on Linux
 
 ## Commands
 ```bash
 cargo run                                    # run the server
-cargo test --workspace                       # on Linux needs X and a window manager, see .github/workflows/pr.yaml
+cargo test --workspace                       # on Linux needs X and a window manager, see .github/workflows/pr.yaml.
+                                             # on macOS the terminal needs the Accessibility permission
 cargo clippy --workspace --all-targets       # must have no warnings
 cargo fmt
 cargo build --release                        # target/release/http-remote-pc-control
@@ -20,8 +21,10 @@ cargo run -p api --example docs              # openapi/openapi.json and docs/API
 |---|---|
 | `app` | command line, `config.json`, logs, startup, the Accept question, HTTPS and iroh servers. The binary is `http-remote-pc-control` |
 | `api` | all endpoints: request types with their limits, controllers and services |
-| `native` | calls to the OS: `win32` and `linux` with the same functions |
+| `native` | calls to the OS: `win32`, `linux` and `macos` with the same functions. `unix` is for both of the last ones |
 | `identity` | keys, the ID, allowed keys, the one-time password and TLS. hotkey-hub has a copy, both must calculate the same |
+
+On macOS the main thread only waits for events of the system, and everything else runs on another one: macOS stops apps that use keyboard layouts or screens elsewhere.
 
 See [docs/rust-migration.md](docs/rust-migration.md) for the reasons behind the architecture.
 
@@ -53,13 +56,13 @@ sequenceDiagram
     end
     Hub->>PC: POST /connect/accept
     opt autoAccept is off
-        PC->>User: main-pc [9FTA-M4XC], Accept?
+        PC->>User: main-pc [9FTA-M4XC-7KQD], Accept?
         User-->>PC: Accept
     end
     PC->>PC: Save allowed/main-pc.pub
     PC-->>Hub: ID and permanent public key
     opt oneTimePassword is off
-        Hub->>User: Does it show P2XW-7HJD?
+        Hub->>User: Does it show P2XW-7HJD-5VNE?
         User-->>Hub: Yes
     end
     Hub->>Hub: Save pcs/K7QM-2XRD.pub

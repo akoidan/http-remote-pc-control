@@ -25,11 +25,11 @@ pub struct UploadFilesRequest {
 /// Optional headers of each part
 #[derive(Clone, Debug, Default, Deserialize, Validate, JsonSchema)]
 pub struct UploadFileHeaders {
-    /// Permissions like in chmod, e.g. 755. Only for Linux
+    /// Permissions like in chmod, e.g. 755. Only for Linux and macOS
     #[garde(pattern(r"^[0-7]{3,4}$"))]
     #[serde(rename = "x-file-mode")]
     pub mode: Option<String>,
-    /// Name of the user who will own the file and the folders created for it. By default it's the user who runs this app. On Linux only root can choose another one
+    /// Name of the user who will own the file and the folders created for it. By default it's the user who runs this app. On Linux and macOS only root can choose another one
     #[garde(length(min = 1))]
     #[serde(rename = "x-file-user")]
     pub user: Option<String>,

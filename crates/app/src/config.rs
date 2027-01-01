@@ -41,7 +41,7 @@ impl Default for Config {
         Self {
             id: String::new(),
             title: "http-remote-pc-control".to_owned(),
-            port: 5000,
+            port: 5525,
             log_level: LogLevel::Log,
             iroh: true,
             pairing: true,
@@ -107,11 +107,11 @@ mod tests {
         let path = temp.path().join("new folder/config.json");
         let config = Config::load_or_create(&path).unwrap();
         assert!(config.iroh && config.pairing && !config.one_time_password && !config.auto_accept);
-        assert_eq!((config.port, config.log_level), (5000, LogLevel::Log));
+        assert_eq!((config.port, config.log_level), (5525, LogLevel::Log));
         let text = fs::read_to_string(&path).unwrap();
         assert!(
             text.starts_with(&format!(
-                "{{\n  \"id\": \"{}\",\n  \"title\": \"http-remote-pc-control\",\n  \"port\": 5000,\n  \"logLevel\": \"log\",",
+                "{{\n  \"id\": \"{}\",\n  \"title\": \"http-remote-pc-control\",\n  \"port\": 5525,\n  \"logLevel\": \"log\",",
                 config.id
             ))
         );

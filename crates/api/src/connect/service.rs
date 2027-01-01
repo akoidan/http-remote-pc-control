@@ -29,7 +29,7 @@ pub enum Decision {
 }
 
 pub struct Question {
-    /// `main-pc [9FTA-M4XC]`
+    /// `main-pc [9FTA-M4XC-7KQD]`
     pub who: String,
     /// A PC with this name is already paired, and its key would be replaced.
     pub replaces: bool,

@@ -28,7 +28,7 @@ pub fn openapi() -> Value {
             "description": "Custom Server",
             "variables": {
                 "host": {"default": "localhost", "description": "The host address of the server"},
-                "port": {"default": "5000", "description": "The port the server is running on"},
+                "port": {"default": "5525", "description": "The port the server is running on"},
             },
         }],
         "components": {

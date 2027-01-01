@@ -2,3 +2,7 @@
 # "VCRUNTIME140.dll was not found".
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# The oldest macOS that works. Without it the C code of libraries is only built for the version of this Mac.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "11.0"

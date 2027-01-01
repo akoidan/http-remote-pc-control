@@ -20,9 +20,7 @@ impl Id {
     }
 
     pub(crate) fn from_bytes(bytes: [u8; 5]) -> Self {
-        let bits = bytes.iter().fold(0_u64, |bits, byte| bits << 8 | u64::from(*byte));
-        let letter = |i: u32| char::from(LETTERS[(bits >> (35 - 5 * i) & 31) as usize]);
-        Self((0..4).map(letter).chain(['-']).chain((4..8).map(letter)).collect())
+        Self(groups::<2>(&bytes))
     }
 
     /// Everybody who knows the ID can calculate it, so it must never be used for anything but pairing.
@@ -33,6 +31,22 @@ impl Id {
             .map_err(|e| anyhow!("Unable to calculate the key of {self}: {e}"))?;
         Ok(PrivateKey::from_seed(seed))
     }
+}
+
+/// Every group is 4 letters, 20 bits. Takes the first bits of `bytes`, at most 8 bytes.
+pub(crate) fn groups<const COUNT: usize>(bytes: &[u8]) -> String {
+    let mut first = [0; 8];
+    first[..bytes.len()].copy_from_slice(bytes);
+    let bits = u64::from_be_bytes(first);
+    let letter = |i: usize| char::from(LETTERS[(bits >> (59 - 5 * i) & 31) as usize]);
+    let group = |i: usize| (4 * i..4 * i + 4).map(letter).collect::<String>();
+    std::array::from_fn::<_, COUNT, _>(group).join("-")
+}
+
+/// `9FTA-M4XC-7KQD`. People can mix it up with an ID.
+pub fn is_fingerprint(text: &str) -> bool {
+    let groups: Vec<_> = text.split('-').collect();
+    groups.len() == 3 && groups.iter().all(|group| group.len() == 4 && group.bytes().all(|c| LETTERS.contains(&c)))
 }
 
 impl FromStr for Id {
@@ -68,6 +82,15 @@ mod tests {
         let random = Id::random();
         assert_eq!(random.to_string().parse::<Id>().unwrap(), random);
         assert_eq!(Id::from_bytes([0xff; 5]).to_string(), "ZZZZ-ZZZZ");
+    }
+
+    #[test]
+    fn a_fingerprint_is_not_an_id() {
+        let fingerprint = Id::random().key().unwrap().public_key().unwrap().fingerprint();
+        assert!(is_fingerprint(&fingerprint) && fingerprint.parse::<Id>().is_err(), "{fingerprint}");
+        for text in ["K7QM-2XRD", "9FTA-M4XC-7KQ", "9FTA-M4XC-7KQ0", "9fta-m4xc-7kqd", "192.168.1.2", ""] {
+            assert!(!is_fingerprint(text), "{text}");
+        }
     }
 
     /// hotkey-hub has to calculate the same.

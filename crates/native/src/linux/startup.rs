@@ -2,6 +2,11 @@ use std::ffi::OsString;
 
 use anyhow::Result;
 
+/// Only macOS needs the main thread for itself.
+pub fn run_app(app: impl FnOnce() + Send + 'static) {
+    app();
+}
+
 pub fn prepare_console() {}
 
 pub fn prepare_process() {}
