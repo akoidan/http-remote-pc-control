@@ -22,6 +22,11 @@ use crate::log_queue::LogQueue;
 use crate::terminal::Terminal;
 
 fn main() {
+    native::run_app(start);
+}
+
+/// Ends the process.
+fn start() {
     let args = Args::parse();
     let queue = LogQueue::start(log_queue::print);
     let config = args.config_dir().and_then(|dir| Ok((Config::load_or_create(&dir.join("config.json"))?, dir)));

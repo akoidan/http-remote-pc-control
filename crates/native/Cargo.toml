@@ -35,5 +35,25 @@ regex = "1"
 x11rb = { version = "0.14", features = ["xkb", "xtest"] }
 zbus = "6"
 
+[target."cfg(target_os = \"macos\")".dependencies]
+dispatch2 = { version = "0.3", features = ["objc2"] }
+libc = "0.2"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSEvent", "NSGraphicsContext", "NSScreen", "objc2-core-foundation", "objc2-core-graphics"] }
+objc2-application-services = { version = "0.3", default-features = false, features = ["std", "AXError", "AXUIElement", "AXValue", "HIServices", "libc"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFBase", "CFData", "CFDictionary", "CFNumber", "CFRunLoop", "CFString", "CFCGTypes"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGDirectDisplay", "CGEvent", "CGEventSource", "CGEventTypes", "CGRemoteOperation", "CGError", "CGGeometry", "CGWindow"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSGeometry"] }
+regex = "1"
+
 [dev-dependencies]
 tempfile = "3"
+
+[target."cfg(target_os = \"macos\")".dev-dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSControl", "NSGraphics", "NSResponder", "NSRunningApplication", "NSText", "NSTextView", "NSView", "NSWindow"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSDate", "NSRunLoop", "NSString"] }
+
+# macOS only shows windows from the main thread, which the usual test runner keeps for itself
+[[test]]
+name = "macos"
+harness = false

@@ -20,6 +20,7 @@ Only accepted PCs can control this one.
 | Ubuntu | Download `http-remote-pc-control.deb` from [releases](https://github.com/akoidan/http-remote-pc-control/releases), then `sudo apt install ./http-remote-pc-control.deb` |
 | Arch Linux | `yay -S http-remote-pc-control` |
 | Other Linux | Download `http-remote-pc-control.elf` from [releases](https://github.com/akoidan/http-remote-pc-control/releases), then `chmod +x http-remote-pc-control.elf`. Needs X11 |
+| macOS 11+ | Download `http-remote-pc-control.macos` from [releases](https://github.com/akoidan/http-remote-pc-control/releases), then `chmod +x http-remote-pc-control.macos && xattr -d com.apple.quarantine http-remote-pc-control.macos`, because it isn't signed by Apple. At the first start [allow it](#permission-on-macos) to control the Mac |
 
 ### Linux service
 Start it as the user who is logged in to X:
@@ -28,6 +29,15 @@ systemctl --user enable --now http-remote-pc-control
 journalctl --user -o cat -u http-remote-pc-control -f # logs
 ```
 A service can't ask whether to accept a PC. To pair, turn on `oneTimePassword` and `autoAccept` in the [settings](#settings): the password is in the logs. Turn them off afterwards.
+
+### Permission on macOS
+macOS asks for it at the first start: turn the app on in **System Settings** → **Privacy & Security** → **Accessibility** and start it again. If you start it in a terminal, the terminal needs it instead. After an update you may have to do it again: remove the app from the list and add it.
+
+Some things are different on a Mac:
+- `meta`, `win` and `cmd` are Command, `alt` is Option.
+- `hide` hides the whole app, and the opacity of windows can't be changed.
+- Windows on other desktops of Mission Control can't be controlled.
+- Programs are started by the file inside, like `/Applications/Safari.app/Contents/MacOS/Safari`, or with `open` and the arguments `-a`, `Safari`.
 
 ### Autostart on Windows
 Run this in PowerShell as administrator, with the path of your exe:
@@ -44,13 +54,13 @@ Without these settings Windows stops it after 3 days or on battery, and gives it
 
 ## Settings
 
-`config.json` is created at the first start in `%APPDATA%\http-remote-pc-control` on Windows and `~/.config/http-remote-pc-control` on Linux. Restart after a change.
+`config.json` is created at the first start in `%APPDATA%\http-remote-pc-control` on Windows and `~/.config/http-remote-pc-control` on Linux and macOS. Restart after a change.
 
 | Setting | Default | |
 |---|---|---|
 | `id` | random | other PCs find this one by it. Delete the line to get a new one |
 | `title` | `"http-remote-pc-control"` | window title after the ID: `[K7QM-2XRD] Living room` |
-| `port` | `5000` | TCP for HTTPS, UDP for iroh |
+| `port` | `5525` | TCP for HTTPS, UDP for iroh |
 | `logLevel` | `"log"` | `fatal`, `error`, `warn`, `log`, `debug` or `verbose` |
 | `iroh` | `true` | this PC can be found by its ID, also from other networks. `false`: only by its address |
 | `pairing` | `true` | new PCs can ask for access. Accepted ones always work |
@@ -81,7 +91,7 @@ const {request} = require('https');
 
 const req = request({
   host: '192.168.1.20',
-  port: 5000,
+  port: 5525,
   method: 'POST',
   path: '/keyboard/key-press',
   headers: {'content-type': 'application/json'},

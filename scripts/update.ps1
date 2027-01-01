@@ -1,8 +1,8 @@
 # Replaces a running http-remote-pc-control on this PC and starts the new one with the same arguments.
 # Goes back to the old exe if the new one doesn't work. Must run as Administrator. Writes update.log next to itself.
-#   update.ps1 -New C:\Users\me\Downloads\new.exe -Version 3.0.1 [-Port 5000]
+#   update.ps1 -New C:\Users\me\Downloads\new.exe -Version 3.0.1 [-Port 5525]
 # To start it with the API of the server use conhost.exe --headless powershell.exe ..., PowerShell exits without a console.
-param([Parameter(Mandatory)] [string] $New, [Parameter(Mandatory)] [string] $Version, [int] $Port = 5000)
+param([Parameter(Mandatory)] [string] $New, [Parameter(Mandatory)] [string] $Version, [int] $Port = 5525)
 $ErrorActionPreference = 'Stop'
 
 function Write-Log([string] $Text) {

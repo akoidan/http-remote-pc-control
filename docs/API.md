@@ -346,8 +346,8 @@ Saves files on this PC. If one fails, the ones before it are kept
 
 | Header | Type | Description |
 |---|---|---|
-| `x-file-mode` | string, `^[0-7]{3,4}$` | Permissions like in chmod, e.g. 755. Only for Linux |
-| `x-file-user` | string | Name of the user who will own the file and the folders created for it. By default it's the user who runs this app. On Linux only root can choose another one |
+| `x-file-mode` | string, `^[0-7]{3,4}$` | Permissions like in chmod, e.g. 755. Only for Linux and macOS |
+| `x-file-user` | string | Name of the user who will own the file and the folders created for it. By default it's the user who runs this app. On Linux and macOS only root can choose another one |
 
 **Answer:** list of
 

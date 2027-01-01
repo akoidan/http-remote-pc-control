@@ -122,7 +122,7 @@ fn read_headers(data: &Field<'_>) -> Result<UploadFileHeaders> {
     }
     let headers: UploadFileHeaders = serde_json::from_value(Value::Object(values))?;
     headers.validate().map_err(|report| anyhow!("wrong header x-file-{}", report.to_string().trim()))?;
-    ensure!(headers.mode.is_none() || cfg!(unix), "x-file-mode is only for Linux");
+    ensure!(headers.mode.is_none() || cfg!(unix), "x-file-mode is only for Linux and macOS");
     Ok(headers)
 }
 

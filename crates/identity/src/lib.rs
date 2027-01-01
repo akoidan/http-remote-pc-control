@@ -7,7 +7,7 @@ mod key_folder;
 mod password;
 mod tls;
 
-pub use id::Id;
+pub use id::{Id, is_fingerprint};
 pub use key::{PrivateKey, PublicKey};
 pub use key_folder::KeyFolder;
 pub use password::{Role, SharedSecret, Spake};
