@@ -122,7 +122,7 @@ impl ConnectService {
         state.last_start = Some(Instant::now());
         let who = who(&body.name, key);
         let password = self.0.settings.one_time_password.then(|| format!("{:06}", rand::random_range(0..1_000_000)));
-        info!("{who} wants to pair");
+        info!("{who} wants to pair. The fingerprint of this PC is {}", self.0.key.fingerprint());
         state.attempt = Some(Attempt {
             key: key.clone(),
             name: body.name,
@@ -187,7 +187,8 @@ impl ConnectService {
             return Err(ApiError::new(StatusCode::FORBIDDEN, "The user of this PC declined"));
         }
         self.0.allowed.save(&name, key).map_err(failed)?;
-        info!("{who} is paired and can control this PC");
+        // hotkey-hub asks its user about it now, and the line from the start can be far away
+        info!("{who} is paired and can control this PC. The fingerprint of this PC is {}", self.0.key.fingerprint());
         Ok(AcceptResponse { id: self.0.id.to_string(), public_key: self.0.key.to_pem(), proof })
     }
 
