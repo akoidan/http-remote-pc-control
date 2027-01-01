@@ -20,7 +20,7 @@ Only accepted PCs can control this one.
 | Ubuntu | Download `http-remote-pc-control.deb` from [releases](https://github.com/akoidan/http-remote-pc-control/releases), then `sudo apt install ./http-remote-pc-control.deb` |
 | Arch Linux | `yay -S http-remote-pc-control` |
 | Other Linux | Download `http-remote-pc-control.elf` from [releases](https://github.com/akoidan/http-remote-pc-control/releases), then `chmod +x http-remote-pc-control.elf`. Needs X11 |
-| macOS 11+ | Download `http-remote-pc-control.macos` from [releases](https://github.com/akoidan/http-remote-pc-control/releases), then `chmod +x http-remote-pc-control.macos && xattr -d com.apple.quarantine http-remote-pc-control.macos`, because it isn't signed by Apple. At the first start [allow it](#permission-on-macos) to control the Mac |
+| macOS 11+ | `brew tap akoidan/http-remote-pc-control https://github.com/akoidan/http-remote-pc-control && brew trust akoidan/http-remote-pc-control && brew install http-remote-pc-control`. Or download `http-remote-pc-control.macos` from [releases](https://github.com/akoidan/http-remote-pc-control/releases), then `chmod +x http-remote-pc-control.macos && xattr -d com.apple.quarantine http-remote-pc-control.macos`, because it isn't signed by Apple. At the first start [allow it](#permission-on-macos) to control the Mac |
 
 ### Linux service
 Start it as the user who is logged in to X:
