@@ -13,6 +13,7 @@ aide = { version = "0.15", features = ["axum", "axum-json", "axum-query"] }
 anyhow.workspace = true
 axum = { workspace = true, features = ["macros", "multipart"] }
 dirs = "6"
+identity.workspace = true
 garde = { version = "0.23", features = ["derive", "regex"] }
 native.workspace = true
 rand = "0.10"

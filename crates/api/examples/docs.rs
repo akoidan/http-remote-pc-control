@@ -14,7 +14,7 @@ fn main() -> std::io::Result<()> {
 fn markdown(api: &Value) -> String {
     let mut out = String::from(
         "<!-- Generated from the Rust code by `cargo run -p api --example docs`, don't edit it. -->\n# HTTP API\n\n\
-         Every request needs a client certificate. Any request can have an `x-request-id` header, the logs show it.\n\n\
+         Every request needs a client certificate with a paired key, only `/connect` is open to everybody. Any request can have an `x-request-id` header, the logs show it.\n\n\
          Errors look like `{\"message\": \"...\", \"error\": \"Bad Request\", \"statusCode\": 400}`. For wrong input \
          `message` is a list.\n",
     );

@@ -796,6 +796,132 @@
           }
         }
       }
+    },
+    "/connect": {
+      "post": {
+        "tags": [
+          "Connect"
+        ],
+        "summary": "Asks to pair with this PC",
+        "operationId": "ConnectController_connect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "x-request-id",
+            "in": "header",
+            "description": "Unique request identifier for tracking",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/connect/password": {
+      "post": {
+        "tags": [
+          "Connect"
+        ],
+        "summary": "Exchanges messages to check the one-time password without sending it",
+        "operationId": "ConnectController_password",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordMessageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordMessageDto"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "x-request-id",
+            "in": "header",
+            "description": "Unique request identifier for tracking",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/connect/accept": {
+      "post": {
+        "tags": [
+          "Connect"
+        ],
+        "summary": "Waits until the user of this PC accepts, up to a minute. Then the client can use all endpoints",
+        "operationId": "ConnectController_accept",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "x-request-id",
+            "in": "header",
+            "description": "Unique request identifier for tracking",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
     }
   },
   "info": {
@@ -825,7 +951,7 @@
     "securitySchemes": {
       "clientCertAuth": {
         "type": "mutualTLS",
-        "description": "Client certificate authentication required for secure API communication"
+        "description": "Client certificate authentication required for secure API communication. It can be self-signed, its public key has to be in the `allowed` folder"
       }
     },
     "schemas": {
@@ -1826,6 +1952,81 @@
         "required": [
           "path",
           "size"
+        ]
+      },
+      "ConnectRequestDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Name of the PC that wants to control this one. Its public key is saved with this name",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ]
+      },
+      "ConnectResponseDto": {
+        "description": "What is needed to pair",
+        "type": "object",
+        "properties": {
+          "oneTimePassword": {
+            "description": "This PC shows 6 digits now. Call /connect/password before /connect/accept",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "oneTimePassword"
+        ]
+      },
+      "PasswordMessageDto": {
+        "description": "One message of SPAKE2, both sides send one",
+        "type": "object",
+        "properties": {
+          "message": {
+            "description": "Bytes as hex",
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 200
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "message"
+        ]
+      },
+      "AcceptRequestDto": {
+        "type": "object",
+        "properties": {
+          "proof": {
+            "description": "Proof that the client knows the one-time password, as hex. Only if it's needed",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AcceptResponseDto": {
+        "description": "This PC trusts the client now",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "ID of this PC",
+            "type": "string"
+          },
+          "publicKey": {
+            "description": "Permanent public key of this PC in the PEM format. The client should save it and refuse all others",
+            "type": "string"
+          },
+          "proof": {
+            "description": "Proof that this PC knows the one-time password, as hex. Only if it was needed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "publicKey"
         ]
       }
     }

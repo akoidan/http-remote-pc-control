@@ -1,5 +1,5 @@
 [package]
-name = "mtls"
+name = "identity"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,11 +10,16 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
-rcgen = { version = "0.14", default-features = false, features = ["pem", "ring", "x509-parser"] }
+argon2 = "0.5"
+hmac = "0.12"
+pem = "3"
+rand = "0.10"
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
 rustls.workspace = true
 rustls-pki-types = "1"
+sha2 = "0.10"
+spake2 = "0.4"
 time = "0.3"
-tracing.workspace = true
 
 [dev-dependencies]
 tempfile = "3"

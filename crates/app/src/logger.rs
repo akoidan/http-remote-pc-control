@@ -6,7 +6,7 @@ use tracing_subscriber::fmt::format::Writer;
 use tracing_subscriber::fmt::{FmtContext, FormatEvent, FormatFields};
 use tracing_subscriber::registry::LookupSpan;
 
-use crate::args::LogLevel;
+use crate::config::LogLevel;
 use crate::log_queue::LogQueue;
 
 /// `[12:00:01.123] k3fa: text`. The id of the request has the color of the level.

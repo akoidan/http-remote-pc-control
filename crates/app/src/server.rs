@@ -1,13 +1,20 @@
 use std::io;
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
+use std::pin::Pin;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
-use axum::Router;
-use axum_server::accept::NoDelayAcceptor;
+use api::Peer;
+use axum::middleware::AddExtension;
+use axum::{Extension, Router};
+use axum_server::accept::{Accept, NoDelayAcceptor};
 use axum_server::tls_rustls::{RustlsAcceptor, RustlsConfig};
+use identity::PublicKey;
 use rustls::ServerConfig;
 use socket2::{Domain, Socket, Type};
+use tokio::net::TcpStream;
+use tokio_rustls::server::TlsStream;
+use tower_layer::Layer;
 
 /// All addresses, IPv4 and IPv6. Only IPv4 if IPv6 is turned off.
 pub fn listen(port: u16) -> Result<TcpListener> {
@@ -33,64 +40,88 @@ fn bind(address: SocketAddr) -> io::Result<TcpListener> {
     Ok(socket.into())
 }
 
-pub async fn serve(listener: TcpListener, tls: ServerConfig, router: Router) -> Result<()> {
+/// `key` is the permanent one that hotkey-hub sees.
+pub async fn serve(listener: TcpListener, tls: ServerConfig, key: PublicKey, router: Router) -> Result<()> {
     // without NoDelay small answers can wait 40 ms on Linux
-    let acceptor = RustlsAcceptor::new(RustlsConfig::from_config(Arc::new(tls))).acceptor(NoDelayAcceptor);
-    let mut server = axum_server::from_tcp(listener)?.acceptor(acceptor);
+    let tls = RustlsAcceptor::new(RustlsConfig::from_config(Arc::new(tls))).acceptor(NoDelayAcceptor);
+    let mut server = axum_server::from_tcp(listener)?.acceptor(PeerAcceptor { tls, key });
     let http = server.http_builder();
     *http = http.clone().http1_only();
     Ok(server.serve(router.into_make_service()).await?)
 }
 
+/// Tells every request who sent it.
+#[derive(Clone)]
+struct PeerAcceptor {
+    tls: RustlsAcceptor<NoDelayAcceptor>,
+    key: PublicKey,
+}
+
+impl<S: Send + 'static> Accept<TcpStream, S> for PeerAcceptor {
+    type Stream = TlsStream<TcpStream>;
+    type Service = AddExtension<<RustlsAcceptor<NoDelayAcceptor> as Accept<TcpStream, S>>::Service, Peer>;
+    type Future = Pin<Box<dyn Future<Output = io::Result<(Self::Stream, Self::Service)>> + Send>>;
+
+    fn accept(&self, stream: TcpStream, service: S) -> Self::Future {
+        // an IPv4 address as people know it, not like ::ffff:192.168.1.2
+        let address = stream.peer_addr().ok().map(|address| address.ip().to_canonical());
+        let own_key = self.key.clone();
+        let handshake = self.tls.accept(stream, service);
+        Box::pin(async move {
+            let (stream, service) = handshake.await?;
+            let peer = Peer { key: identity::client_key(stream.get_ref().1), own_key, only_pairing: false, address };
+            Ok((stream, Extension(peer).layer(service)))
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::path::Path;
-
-    use mtls::CertService;
+    use axum::routing::get;
+    use identity::{HUB_PROTOCOL, PrivateKey};
+    use rcgen::{CertificateParams, KeyPair, PKCS_ECDSA_P256_SHA256, PKCS_ED25519, PublicKeyData};
     use reqwest::{Certificate, Client, Identity};
-    use serde_json::{Value, json};
 
     use super::*;
 
-    /// Trusts the CA of `server`, shows the certificate from `client`.
-    fn http_client(server: &Path, client: Option<&Path>) -> Client {
-        let read = |dir: &Path, file: &str| fs::read(dir.join(file)).unwrap();
-        let mut builder = Client::builder()
-            .no_proxy()
-            .tls_certs_only([Certificate::from_pem(&read(server, "ca-cert.pem")).unwrap()])
-            .tls_danger_accept_invalid_hostnames(true);
-        if let Some(dir) = client {
-            let identity = [read(dir, "cert.pem"), read(dir, "key.pem")].concat();
-            builder = builder.identity(Identity::from_pem(&identity).unwrap());
-        }
-        builder.build().unwrap()
+    /// Shows the fingerprint of the client.
+    async fn who(Extension(peer): Extension<Peer>) -> String {
+        peer.key.map_or("nobody".to_owned(), |key| key.fingerprint())
+    }
+
+    fn own_certificate(algorithm: &'static rcgen::SignatureAlgorithm) -> (Identity, String) {
+        let key = KeyPair::generate_for(algorithm).unwrap();
+        let certificate = CertificateParams::new(vec![]).unwrap().self_signed(&key).unwrap();
+        let pem = pem::encode(&pem::Pem::new("PUBLIC KEY", key.subject_public_key_info()));
+        let fingerprint = PublicKey::from_pem(&pem).unwrap().fingerprint();
+        (Identity::from_pem((certificate.pem() + &key.serialize_pem()).as_bytes()).unwrap(), fingerprint)
     }
 
     #[tokio::test]
     #[allow(deprecated)] // the ring provider
-    async fn answers_only_clients_with_our_certificate() {
+    async fn knows_the_key_of_every_client() {
         let _ = rustls::crypto::ring::default_provider().install_default();
         let temp = tempfile::tempdir().unwrap();
-        let (ours, other) = (temp.path().join("ours"), temp.path().join("other"));
-        let certs = CertService::new(ours.clone());
-        certs.generate(false).unwrap();
-        CertService::new(other.clone()).generate(false).unwrap();
-        let ping =
-            Router::new().route("/app/ping", axum::routing::get(|| async { axum::Json(json!({"status": "ok"})) }));
+        let key = PrivateKey::from_seed([1; 32]);
+        let tls = identity::server_config(&key, temp.path()).unwrap();
         let listener = listen(0).unwrap();
         let port = listener.local_addr().unwrap().port();
-        tokio::spawn(serve(listener, certs.server_config().unwrap(), ping));
+        tokio::spawn(serve(listener, tls, key.public_key().unwrap(), Router::new().route("/who", get(who))));
 
-        for host in ["127.0.0.1", "[::1]"] {
-            let url = format!("https://{host}:{port}/app/ping");
-            let response = http_client(&ours, Some(&ours.join("client"))).get(&url).send().await.unwrap();
-            assert_eq!(response.version(), reqwest::Version::HTTP_11);
-            let body: Value = response.json().await.unwrap();
-            assert_eq!(body, json!({"status": "ok"}));
-            assert!(http_client(&ours, None).get(&url).send().await.is_err());
-            assert!(http_client(&ours, Some(&other.join("client"))).get(&url).send().await.is_err());
+        // other programs can trust the file, it has the name localhost
+        let file = std::fs::read(temp.path().join("https.crt")).unwrap();
+        let client = || Client::builder().no_proxy().tls_certs_only([Certificate::from_pem(&file).unwrap()]);
+        let url = format!("https://localhost:{port}/who");
+        let ask = async |client: Client| client.get(&url).send().await.unwrap().text().await.unwrap();
+        assert_eq!(ask(client().build().unwrap()).await, "nobody");
+        for algorithm in [&PKCS_ED25519, &PKCS_ECDSA_P256_SHA256] {
+            let (identity, fingerprint) = own_certificate(algorithm);
+            assert_eq!(ask(client().identity(identity).build().unwrap()).await, fingerprint);
         }
+        // the same certificate after a restart
+        identity::server_config(&key, temp.path()).unwrap();
+        assert_eq!(std::fs::read(temp.path().join("https.crt")).unwrap(), file);
+        assert!(!HUB_PROTOCOL.is_empty());
     }
 
     #[test]

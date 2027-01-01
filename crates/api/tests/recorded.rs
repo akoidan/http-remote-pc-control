@@ -11,6 +11,8 @@ use native::*;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
+mod paired;
+
 /// Answers the same as the fake module of the script, and remembers the calls.
 #[derive(Clone, Default)]
 struct Fake(Arc<Mutex<Vec<Value>>>);
@@ -180,7 +182,7 @@ async fn send(method: &str, path: &str, content_type: Option<&str>, body: &str) 
         request = request.header("content-type", content_type);
     }
     let request = request.body(Body::from(body.to_owned())).unwrap();
-    let response = api::router(native, Arc::new(fake.clone()), || 0.5).oneshot(request).await.unwrap();
+    let response = paired::router(native, Arc::new(fake.clone())).oneshot(request).await.unwrap();
     let status = response.status().as_u16();
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
     let body = if body.is_empty() { json!("") } else { serde_json::from_slice(&body).unwrap() };

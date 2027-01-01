@@ -33,6 +33,12 @@ impl NativeThread {
         Ok(Self(jobs))
     }
 
+    /// Every call fails.
+    #[cfg(test)]
+    pub(crate) fn stopped() -> Self {
+        Self(mpsc::channel().0)
+    }
+
     pub async fn run<T: Send + 'static>(
         &self,
         work: impl FnOnce(&dyn NativeModule) -> Result<T> + Send + 'static,

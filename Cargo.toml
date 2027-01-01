@@ -10,7 +10,7 @@ repository = "https://github.com/akoidan/http-remote-pc-control"
 
 [workspace.dependencies]
 api = { path = "crates/api" }
-mtls = { path = "crates/mtls" }
+identity = { path = "crates/identity" }
 native = { path = "crates/native" }
 anyhow = "1"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }

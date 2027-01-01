@@ -35,7 +35,7 @@ pub fn openapi() -> Value {
             "securitySchemes": {
                 "clientCertAuth": {
                     "type": "mutualTLS",
-                    "description": "Client certificate authentication required for secure API communication",
+                    "description": "Client certificate authentication required for secure API communication. It can be self-signed, its public key has to be in the `allowed` folder",
                 },
             },
             "schemas": api["components"]["schemas"],

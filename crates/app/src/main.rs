@@ -1,29 +1,41 @@
 mod args;
+mod config;
+mod iroh_server;
 mod log_queue;
 mod logger;
 mod server;
+mod terminal;
 
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
-use api::{NativeThread, OsExecuteService};
+use api::{ConnectService, NativeThread, OsExecuteService, PairingSettings};
 use clap::Parser;
-use mtls::CertService;
-use tracing::{error, info};
+use identity::{KeyFolder, PrivateKey};
+use tracing::{error, info, warn};
 
 use crate::args::Args;
+use crate::config::Config;
 use crate::log_queue::LogQueue;
+use crate::terminal::Terminal;
 
 fn main() {
     let args = Args::parse();
     let queue = LogQueue::start(log_queue::print);
-    logger::init(args.log_level, queue.clone());
+    let config = args.config_dir().and_then(|dir| Ok((Config::load_or_create(&dir.join("config.json"))?, dir)));
+    // the argument wins, and a broken config can't say what it wants
+    let level = args.log_level.or(config.as_ref().ok().map(|(config, _)| config.log_level));
+    logger::init(level.unwrap_or_default(), queue.clone());
     // before the first message, it turns on the colors
     native::prepare_console();
     // everything happens on this thread, like in Node
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio runtime");
-    let result = runtime.block_on(api::with_request_id("init".into(), run(&args)));
+    let result = runtime.block_on(api::with_request_id("init".into(), async {
+        let (config, dir) = config?;
+        run(&config, &dir).await
+    }));
     if let Err(e) = &result {
         error!("{e:#}");
         native::wait_for_key();
@@ -32,20 +44,43 @@ fn main() {
     std::process::exit(result.is_err().into());
 }
 
-async fn run(args: &Args) -> Result<()> {
+async fn run(config: &Config, dir: &Path) -> Result<()> {
     info!("Booting http-remote-pc-control {}", env!("CARGO_PKG_VERSION"));
     native::prepare_process();
-    let certs = CertService::new(args.cert_dir()?);
-    if args.generate {
-        return certs.generate(args.if_missing);
-    }
-    if let Some(name) = &args.create_client_tls {
-        return certs.generate_client(name);
-    }
-    let tls = certs.server_config()?;
+    let id = config.id()?;
+    terminal::set_title(&format!("[{id}] http-remote-pc-control"));
+    let private_key = PrivateKey::load_or_create(&dir.join("private.key"))?;
+    let key = private_key.public_key()?;
+    let tls = identity::server_config(&private_key, dir)?;
     native::check_permissions()?;
-    let router = api::router(NativeThread::start(native::create)?, Arc::new(OsExecuteService), rand::random);
-    let listener = server::listen(args.port)?;
+
+    let allowed = Arc::new(KeyFolder::new(dir.join("allowed")));
+    let settings = PairingSettings {
+        enabled: config.pairing,
+        one_time_password: config.one_time_password,
+        auto_accept: config.auto_accept,
+    };
+    let connect =
+        ConnectService::new(settings, id.clone(), key.clone(), allowed.clone(), Arc::new(Terminal::default()));
+    let native = NativeThread::start(native::create)?;
+    let router = api::router(native, Arc::new(OsExecuteService), rand::random, connect.clone());
+    let listener = server::listen(config.port)?;
     info!("Listening port {}", listener.local_addr()?.port());
-    server::serve(listener, tls, router).await
+    if dir.join("certs").exists() && allowed.is_empty()? {
+        warn!("Certificates in {} aren't used anymore, PCs have to be paired once", dir.join("certs").display());
+    }
+    if config.pairing {
+        info!(
+            "To control this PC run \x1b[1;32mhotkey-hub --pair {id}\x1b[22;39m, its fingerprint is {}",
+            key.fingerprint()
+        );
+        if !terminal::is_terminal() && !config.auto_accept {
+            warn!("There is no terminal to accept PCs. To pair turn on oneTimePassword and autoAccept in config.json");
+        }
+    }
+    if config.iroh {
+        // its servers can be slow or not available, HTTPS doesn't wait for them
+        tokio::spawn(iroh_server::serve(private_key, id, config.port, router.clone(), connect, allowed));
+    }
+    server::serve(listener, tls, key, router).await
 }

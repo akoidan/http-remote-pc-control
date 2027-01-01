@@ -1,9 +1,58 @@
 <!-- Generated from the Rust code by `cargo run -p api --example docs`, don't edit it. -->
 # HTTP API
 
-Every request needs a client certificate. Any request can have an `x-request-id` header, the logs show it.
+Every request needs a client certificate with a paired key, only `/connect` is open to everybody. Any request can have an `x-request-id` header, the logs show it.
 
 Errors look like `{"message": "...", "error": "Bad Request", "statusCode": 400}`. For wrong input `message` is a list.
+
+## Connect
+
+### POST /connect
+Asks to pair with this PC
+
+**Body:**
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `name` | string, `^[A-Za-z0-9_-]{1,64}$` | required | Name of the PC that wants to control this one. Its public key is saved with this name |
+
+**Answer:**
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `oneTimePassword` | boolean | required | This PC shows 6 digits now. Call /connect/password before /connect/accept |
+
+### POST /connect/password
+Exchanges messages to check the one-time password without sending it
+
+**Body:**
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `message` | string | required | Bytes as hex |
+
+**Answer:**
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `message` | string | required | Bytes as hex |
+
+### POST /connect/accept
+Waits until the user of this PC accepts, up to a minute. Then the client can use all endpoints
+
+**Body:**
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `proof` | string |  | Proof that the client knows the one-time password, as hex. Only if it's needed |
+
+**Answer:**
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `id` | string | required | ID of this PC |
+| `publicKey` | string | required | Permanent public key of this PC in the PEM format. The client should save it and refuse all others |
+| `proof` | string |  | Proof that this PC knows the one-time password, as hex. Only if it was needed |
 
 ## App
 
