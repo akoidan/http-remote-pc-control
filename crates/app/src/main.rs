@@ -51,6 +51,10 @@ async fn run(config: &Config, dir: &Path) -> Result<()> {
     terminal::set_title(&format!("[{id}] http-remote-pc-control"));
     let private_key = PrivateKey::load_or_create(&dir.join("private.key"))?;
     let key = private_key.public_key()?;
+    // for people who don't pair, they copy it to the other PC
+    if let Err(e) = KeyFolder::new(dir.to_owned()).update(&id.to_string(), &key) {
+        warn!("Unable to save the public key of this PC: {e:#}");
+    }
     let tls = identity::server_config(&private_key, dir)?;
     native::check_permissions()?;
 

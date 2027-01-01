@@ -50,6 +50,12 @@ impl KeyFolder {
         }
     }
 
+    /// Like `save`, but only writes if something has changed.
+    pub fn update(&self, name: &str, key: &PublicKey) -> Result<()> {
+        // a broken file is replaced
+        if self.get(name).is_ok_and(|old| old.as_ref() == Some(key)) { Ok(()) } else { self.save(name, key) }
+    }
+
     /// Replaces the old key of this name.
     pub fn save(&self, name: &str, key: &PublicKey) -> Result<()> {
         let path = self.path(name)?;
@@ -122,6 +128,19 @@ mod tests {
         fs::remove_file(temp.path().join("allowed/laptop.pub")).unwrap();
         folder.cache.lock().unwrap().as_mut().unwrap().0 -= REREAD_AFTER;
         assert_eq!(folder.name_of(&key(2)).unwrap(), None);
+    }
+
+    #[test]
+    fn update_repairs_the_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = KeyFolder::new(temp.path().to_owned());
+        for old in [None, Some("?".to_owned()), Some(key(2).to_pem()), Some(key(1).to_pem())] {
+            if let Some(old) = old {
+                fs::write(temp.path().join("main-pc.pub"), old).unwrap();
+            }
+            folder.update("main-pc", &key(1)).unwrap();
+            assert_eq!(folder.get("main-pc").unwrap(), Some(key(1)));
+        }
     }
 
     #[test]

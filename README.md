@@ -24,6 +24,8 @@ hotkey-hub --pair K7QM-2XRD
 ```
 A question appears here. Compare the code in it with the title of hotkey-hub and select Accept.
 
+To copy the keys by hand instead, see [Without pairing](https://github.com/akoidan/hotkey-hub#without-pairing).
+
 **Other programs, like Postman or curl:** make a key and a certificate, and put the public key into `allowed`:
 ```bash
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 36500 -subj /CN=my-script -keyout my-script.key -out my-script.crt
