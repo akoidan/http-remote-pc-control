@@ -23,7 +23,48 @@ cargo run -p api --example docs              # openapi/openapi.json and docs/API
 | `native` | calls to the OS: `win32` and `linux` with the same functions |
 | `identity` | keys, the ID, allowed keys, the one-time password and TLS. hotkey-hub has a copy, both must calculate the same |
 
-See [docs/rust-migration.md](docs/rust-migration.md) for the reasons behind the architecture, and [the decision about keys and pairing](https://github.com/akoidan/hotkey-hub/blob/main/docs/adr/0001-connect-pcs-with-iroh.md).
+See [docs/rust-migration.md](docs/rust-migration.md) for the reasons behind the architecture.
+
+## Connections
+
+There is no CA: both apps save the public key of the other one. [The decision](https://github.com/akoidan/hotkey-hub/blob/main/docs/adr/0001-connect-pcs-with-iroh.md) explains why, and how iroh is used.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Hub as hotkey-hub
+    participant PC as http-remote-pc-control
+
+    Note over Hub,PC: Pairing, once. By address over HTTPS, or by ID over iroh
+    Hub->>PC: POST /connect, with its permanent key
+    opt oneTimePassword is on
+        PC-->>User: Show 6 digits
+        User->>Hub: Type them
+        Hub->>PC: POST /connect/password
+    end
+    Hub->>PC: POST /connect/accept
+    opt autoAccept is off
+        PC->>User: main-pc [9FTA-M4XC], Accept?
+        User-->>PC: Accept
+    end
+    PC->>PC: Save allowed/main-pc.pub
+    PC-->>Hub: ID and permanent public key
+    opt oneTimePassword is off
+        Hub->>User: Does it show P2XW-7HJD?
+        User-->>Hub: Yes
+    end
+    Hub->>Hub: Save pcs/K7QM-2XRD.pub
+
+    Note over Hub,PC: Every command
+    Hub->>PC: Connect, both prove their permanent keys
+    Hub->>Hub: Stop if the key of the PC isn't in pcs
+    Hub->>PC: POST /keyboard/key-press
+    alt Key of hotkey-hub is in allowed
+        PC-->>Hub: 204
+    else
+        PC-->>Hub: 401
+    end
+```
 
 Every endpoint except `/connect` needs a paired key. New ones go to `protected_routes` in `crates/api/src/lib.rs`, a test checks all of them.
 
