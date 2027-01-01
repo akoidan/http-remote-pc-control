@@ -251,7 +251,14 @@ mod macos {
         let main = monitors.iter().find(|monitor| monitor.is_primary).unwrap();
         assert!(main.work_area.height < main.bounds.height && main.work_area.y > 0, "{main:?}");
         native.set_window_state(window, WindowAction::Maximize).unwrap();
-        until(main.work_area, bounds);
+        // macOS can make it a bit smaller
+        let fits = || {
+            let (now, area) = (bounds(), main.work_area);
+            let missing = (area.width - now.width, area.height - now.height);
+            (now.x, now.y) == (area.x, area.y) && (0..=1).contains(&missing.0) && (0..=1).contains(&missing.1)
+        };
+        until(true, fits);
+        println!("maximized to {:?} in {:?}", bounds(), main.work_area);
         native.set_window_state(window, WindowAction::Restore).unwrap();
         until(wanted, bounds);
 
