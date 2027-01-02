@@ -7,9 +7,23 @@ use objc2_application_services::{AXIsProcessTrusted, AXIsProcessTrustedWithOptio
 use objc2_core_foundation::{CFBoolean, CFDictionary, CFRunLoop};
 use tracing::debug;
 
+/// A double-clicked `.app` has no terminal, so it opens Terminal and starts itself there. True if it did that.
+fn open_terminal() -> std::io::Result<bool> {
+    // macOS only sets it to this for the app it has opened itself, programs in a terminal have the one of the terminal
+    let service = std::env::var("XPC_SERVICE_NAME").unwrap_or_default();
+    if !service.starts_with("application.com.github.akoidan.http-remote-pc-control.") {
+        return Ok(false);
+    }
+    let program = std::env::current_exe()?;
+    Ok(std::process::Command::new("/usr/bin/open").args(["-a", "Terminal"]).arg(program).status()?.success())
+}
+
 /// macOS only allows some calls on the main thread, and only while it waits for events. So `app` gets another thread.
 /// It has to end the process itself.
 pub fn run_app(app: impl FnOnce() + Send + 'static) {
+    if open_terminal().unwrap_or(false) {
+        return;
+    }
     // as big as the one of the main thread
     let thread = std::thread::Builder::new().name("app".to_owned()).stack_size(8 * 1024 * 1024);
     thread.spawn(app).expect("app thread");

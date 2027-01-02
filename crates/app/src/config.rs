@@ -25,7 +25,7 @@ pub enum LogLevel {
 pub struct Config {
     /// Used to find this PC. A new one is made if it's missing.
     pub id: String,
-    /// Shown in the title of the window, after the ID.
+    /// Shown in the title of the window, before the ID.
     pub title: String,
     /// TCP for HTTPS and UDP for iroh.
     pub port: u16,
@@ -40,7 +40,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             id: String::new(),
-            title: "http-remote-pc-control".to_owned(),
+            title: "http-remote".to_owned(),
             port: 5525,
             log_level: LogLevel::Log,
             iroh: true,
@@ -109,12 +109,10 @@ mod tests {
         assert!(config.iroh && config.pairing && !config.one_time_password && !config.auto_accept);
         assert_eq!((config.port, config.log_level), (5525, LogLevel::Log));
         let text = fs::read_to_string(&path).unwrap();
-        assert!(
-            text.starts_with(&format!(
-                "{{\n  \"id\": \"{}\",\n  \"title\": \"http-remote-pc-control\",\n  \"port\": 5525,\n  \"logLevel\": \"log\",",
-                config.id
-            ))
-        );
+        assert!(text.starts_with(&format!(
+            "{{\n  \"id\": \"{}\",\n  \"title\": \"http-remote\",\n  \"port\": 5525,\n  \"logLevel\": \"log\",",
+            config.id
+        )));
         assert_eq!(Config::load_or_create(&path).unwrap(), config);
     }
 

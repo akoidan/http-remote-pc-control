@@ -1,6 +1,6 @@
 # Add macOS support
 
-> **Status, 2027-01-01:** released in 4.2.0 of both apps. Left: autostart with `launchd`, a certificate that keeps the permission after updates, and an [`.app` with the icon](#next-an-app-with-the-icon).
+> **Status, 2027-01-01:** released in 4.2.0 of both apps. Left: autostart with `launchd`, and a certificate that keeps the permission after updates.
 
 For both [hotkey-hub](https://github.com/akoidan/hotkey-hub) and http-remote-pc-control, on the branch `macos-support` of each. Intel and Apple Silicon.
 
@@ -82,7 +82,7 @@ Coordinates are points, not pixels: a Retina display with 4096 pixels is 2048 wi
 ## Risks
 - **Connecting a window id with its Accessibility object** needs `_AXUIElementGetWindow`, which Apple doesn't document. Many window managers use it, and it works on macOS 15.
 - **Permissions after an update:** macOS recognizes an unsigned app by its content, so it may have to be allowed again after every update. Signing needs an Apple Developer account for $99 a year.
-- **Started from a terminal**, the permission belongs to the terminal, not to the app. So it has to be tested with autostart as well.
+- **Started from a terminal**, the permission would belong to the terminal. If the terminal has none, the app starts again on its own and needs its own one. That function, `responsibility_spawnattrs_setdisclaim`, isn't documented by Apple.
 - **Local network:** macOS 15 can ask whether an app may use it. Not tried yet.
 - **Held modifiers:** if the app crashes while it holds Shift, it stays pressed for the whole Mac. They are released when a request fails.
 - **Password fields** can block hotkeys or key presses. Not tried yet.
@@ -95,20 +95,19 @@ Coordinates are points, not pixels: a Retina display with 4096 pixels is 2048 wi
 5. **Windows**, with a test like `tests/linux.rs`: it opens its own window, moves it, focuses it, presses keys in it.
 6. **Both together:** hotkey-hub and http-remote-pc-control on this Mac, then with another PC, in both directions, by address and by ID.
 7. **GitHub:** tests on an Apple Silicon runner, Intel is built there too. Tests that need the Accessibility permission are skipped if the runner doesn't have it, and say so.
-8. **Release:** one file for both processors, autostart with `launchd`, README and CONTRIBUTING.
+8. **Release:** one file for each processor, autostart with `launchd`, README and CONTRIBUTING.
 
 **Done when:** all tests pass on Intel here and on Apple Silicon on GitHub, clippy has no warnings, and a hotkey on the Mac controls another PC and the other way round.
 
-## Next: an `.app` with the icon
-For both apps. Nothing of this is built or tried yet.
+## The `.app` with the icon
+For both apps. `packages/macos/dmg.sh` makes a `.dmg` with it, the release uploads one for Apple Silicon and one for Intel.
 
-- **Why:** on macOS an icon belongs to an `.app`, a single file can't have one. The icon is `assets/<name>.svg` in each repo, macOS needs an `.icns` made from it.
-- **It still runs in a terminal**, without a window of its own. A double-clicked `.app` has no terminal, so it only opens Terminal and starts the program there. The Dock then shows the icon of Terminal.
+- **Why:** on macOS an icon belongs to an `.app`, a single file can't have one. `assets/<name>.icns` is made from the `.svg`.
+- **It still runs in a terminal**, without a window of its own. A double-clicked `.app` has no terminal, so it opens Terminal and starts itself there. The Dock then shows the icon of Terminal.
 - **The single file and the formula stay**, for people who use a terminal.
-- **Homebrew:** a cask in `Casks/` of the same repo, installed with `brew install --cask`. It should also add the command, like the formula does. To check: whether both can have the same name.
-- **Not signed:** macOS blocks downloaded apps that aren't signed. To try: what the user has to click, and whether the cask can avoid it.
-- **Accessibility permission** of http-remote-pc-control: to check whether macOS asks for the `.app`, for Terminal or for the program, and whether it stays after an update.
-- **Release:** build the `.app` in `release.yaml`, pack it, and update the version and checksum of the cask like those of the formula.
+- **Not signed:** macOS blocks it after a download, until the user clicks **Open Anyway** in System Settings. A `.dmg` doesn't change that, only an Apple Developer account does.
+- **No Homebrew cask:** Homebrew marks apps from casks as downloaded, so macOS would block them too. It doesn't do that with the formula.
+- **Accessibility permission** of http-remote-pc-control: to check whether the list shows the `.app`, and whether it stays after an update.
 
 ## Found while porting
 - **Layouts and screens only work on the main thread**, otherwise macOS can stop the app. So it waits for events, and the app runs on another thread.

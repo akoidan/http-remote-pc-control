@@ -68,3 +68,5 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo build --release --target aarch64-apple-darwin --target x86_64-apple-darwin
+      - run: packages/macos/dmg.sh target/aarch64-apple-darwin/release/http-remote-pc-control
+      - run: packages/macos/dmg.sh target/x86_64-apple-darwin/release/http-remote-pc-control

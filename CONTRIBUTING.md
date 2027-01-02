@@ -13,6 +13,7 @@ cargo test --workspace                       # on Linux needs X and a window man
 cargo clippy --workspace --all-targets       # must have no warnings
 cargo fmt
 cargo build --release                        # target/release/http-remote-pc-control
+packages/macos/dmg.sh target/release/http-remote-pc-control # the app with the icon, only on macOS
 cargo run -p api --example docs              # openapi/openapi.json and docs/API.md from the Rust source
 ```
 

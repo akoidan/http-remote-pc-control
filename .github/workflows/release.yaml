@@ -91,23 +91,22 @@ jobs:
         with:
           shared-key: build
           save-if: false
-      - name: Build one file for Apple Silicon and Intel
+      - name: Build for Apple Silicon and Intel
         run: |
           cargo build --release --target aarch64-apple-darwin --target x86_64-apple-darwin
-          lipo -create -output http-remote-pc-control.macos target/aarch64-apple-darwin/release/http-remote-pc-control target/x86_64-apple-darwin/release/http-remote-pc-control
-          # without a certificate. Apple Silicon doesn't start files without any signature
-          codesign --force --sign - --identifier com.github.akoidan.http-remote-pc-control http-remote-pc-control.macos
-          codesign --verify --strict --all-architectures http-remote-pc-control.macos
+          cp target/aarch64-apple-darwin/release/http-remote-pc-control http-remote-pc-control-macos-arm64
+          cp target/x86_64-apple-darwin/release/http-remote-pc-control http-remote-pc-control-macos-x86_64
+          for program in http-remote-pc-control-macos-arm64 http-remote-pc-control-macos-x86_64; do
+            # without a certificate. Apple Silicon doesn't start files without any signature
+            codesign --force --sign - --identifier com.github.akoidan.http-remote-pc-control $program
+            codesign --verify --strict $program
+            packages/macos/dmg.sh $program
+          done
 
-      - name: Upload Release Asset
-        uses: actions/upload-release-asset@v1
+      - name: Upload the programs and the apps
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_path: ./http-remote-pc-control.macos
-          asset_name: http-remote-pc-control.macos
-          asset_content_type: application/x-mach-binary
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.release.tag_name }}" http-remote-pc-control-macos-*
 
   homebrew:
     needs: macos
@@ -126,10 +125,14 @@ jobs:
             echo "Omitting beta/alpha version"
             exit 0
           fi
-          url="https://github.com/${{ github.repository }}/releases/download/${TAG}/http-remote-pc-control.macos"
-          curl -fsSL --retry 5 -o app "$url"
-          sha=$(sha256sum app | cut -d' ' -f1)
-          sed -i -e "s#^  url \".*\"#  url \"$url\"#" -e "s#^  sha256 \".*\"#  sha256 \"$sha\"#" Formula/http-remote-pc-control.rb
+          formula=Formula/http-remote-pc-control.rb
+          sed -i "s#^  version \".*\"#  version \"${TAG#v}\"#" $formula
+          for block in on_arm:arm64 on_intel:x86_64; do
+            url="https://github.com/${{ github.repository }}/releases/download/${TAG}/http-remote-pc-control-macos-${block#*:}"
+            curl -fsSL --retry 5 -o app "$url"
+            sha=$(sha256sum app | cut -d' ' -f1)
+            sed -i -e "/^  ${block%:*} do/,/^  end/s#url \".*\"#url \"$url\"#" -e "/^  ${block%:*} do/,/^  end/s#sha256 \".*\"#sha256 \"$sha\"#" $formula
+          done
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Formula/http-remote-pc-control.rb

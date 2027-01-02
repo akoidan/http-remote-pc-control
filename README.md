@@ -12,7 +12,7 @@ Lets your other PCs control this one: keyboard, mouse, windows, programs and fil
 
 ## Quick start
 
-1. [Install](#install) and start it on the PC that should be controlled. The window title shows the ID of this PC, like `K7QM-2XRD`.
+1. [Install](#install) and start it on the PC that should be controlled. The window title shows the ID of this PC: `http-remote K7QM-2XRD`.
 2. On the other PC run `hotkey-hub --pair K7QM-2XRD`, or use the address of this PC instead of the ID.
 3. This PC asks whether to accept the other one. Compare the code with the title of hotkey-hub and select Accept.
 
@@ -26,7 +26,8 @@ Only accepted PCs can control this one.
 | Ubuntu | Download [`http-remote-pc-control.deb`](https://github.com/akoidan/http-remote-pc-control/releases/latest/download/http-remote-pc-control.deb), then `sudo apt install ./http-remote-pc-control.deb` |
 | Arch Linux | `yay -S http-remote-pc-control` |
 | Other Linux | Download [`http-remote-pc-control.elf`](https://github.com/akoidan/http-remote-pc-control/releases/latest/download/http-remote-pc-control.elf), then `chmod +x http-remote-pc-control.elf`. Needs X11 |
-| macOS 11+ | `brew tap akoidan/http-remote-pc-control https://github.com/akoidan/http-remote-pc-control && brew trust akoidan/http-remote-pc-control && brew install http-remote-pc-control`. Or download [`http-remote-pc-control.macos`](https://github.com/akoidan/http-remote-pc-control/releases/latest/download/http-remote-pc-control.macos), then `chmod +x http-remote-pc-control.macos && xattr -d com.apple.quarantine http-remote-pc-control.macos`, because it isn't signed by Apple. At the first start [allow it](#permission-on-macos) to control the Mac |
+| macOS 11+, in a terminal | `brew tap akoidan/http-remote-pc-control https://github.com/akoidan/http-remote-pc-control && brew trust akoidan/http-remote-pc-control && brew install http-remote-pc-control`. At the first start [allow it](#permission-on-macos) to control the Mac |
+| macOS 11+, with an icon | Download the app for [Apple Silicon](https://github.com/akoidan/http-remote-pc-control/releases/latest/download/http-remote-pc-control-macos-arm64.dmg) (M1 and newer) or [Intel](https://github.com/akoidan/http-remote-pc-control/releases/latest/download/http-remote-pc-control-macos-x86_64.dmg), and drag it to Applications. [First start](#app-on-macos) |
 
 ### Linux service
 Start it as the user who is logged in to X:
@@ -35,6 +36,14 @@ systemctl --user enable --now http-remote-pc-control
 journalctl --user -o cat -u http-remote-pc-control -f # logs
 ```
 A service can't ask whether to accept a PC. To pair, turn on `oneTimePassword` and `autoAccept` in the [settings](#settings): the password is in the logs. Turn them off afterwards.
+
+### App on macOS
+It isn't signed by Apple, so macOS blocks it the first time: click **Open Anyway** in **System Settings** → **Privacy & Security**. You may have to do it again after an update.
+
+The app runs in a Terminal window. It doesn't add the command `http-remote-pc-control`, so for arguments use the whole path:
+```bash
+"/Applications/HTTP Remote PC Control.app/Contents/MacOS/http-remote-pc-control" --help
+```
 
 ### Permission on macOS
 macOS asks for it at the first start: turn the app on in **System Settings** → **Privacy & Security** → **Accessibility** and start it again. Your terminal doesn't need it. If the terminal already has it, the app uses that and doesn't ask. After an update you may have to do it again: remove the app from the list and add it.
@@ -65,7 +74,7 @@ Without these settings Windows stops it after 3 days or on battery, and gives it
 | Setting | Default | |
 |---|---|---|
 | `id` | random | other PCs find this one by it. Delete the line to get a new one |
-| `title` | `"http-remote-pc-control"` | window title after the ID: `K7QM-2XRD Living room` |
+| `title` | `"http-remote"` | window title before the ID: `Living room K7QM-2XRD` |
 | `port` | `5525` | TCP for HTTPS, UDP for iroh |
 | `logLevel` | `"log"` | `fatal`, `error`, `warn`, `log`, `debug` or `verbose` |
 | `iroh` | `true` | this PC can be found by its ID, also from other networks. `false`: only by its address |
