@@ -21,13 +21,15 @@ use crate::{PrivateKey, PublicKey};
 /// browsers and Postman don't know Ed25519 and get an ordinary one.
 pub const HUB_PROTOCOL: &[u8] = b"hotkey-hub";
 
+const SERVER: &str = "http-remote-pc-control";
+
 /// `dir` has the ordinary certificate for other programs. It's only made once, so they can trust the file.
 #[allow(deprecated)] // the ring provider
 pub fn server_config(key: &PrivateKey, dir: &Path) -> Result<ServerConfig> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let permanent = key.key_pair()?;
     let permanent = certified(
-        CertificateDer::from_pem_slice(certificate(&permanent)?.as_bytes())?,
+        CertificateDer::from_pem_slice(certificate(&permanent, SERVER, &["localhost"])?.as_bytes())?,
         PrivateKeyDer::Pkcs8(key.pkcs8().into()),
         &provider,
     )?;
@@ -61,7 +63,7 @@ fn ordinary(dir: &Path, provider: &CryptoProvider) -> Result<Arc<CertifiedKey>> 
     if !certificate_path.exists() {
         let text = fs::read_to_string(&key_path).with_context(|| wrong(&key_path))?;
         let key = KeyPair::from_pem(&text).with_context(|| wrong(&key_path))?;
-        write_new(&certificate_path, &certificate(&key)?, false)?;
+        write_new(&certificate_path, &certificate(&key, SERVER, &["localhost"])?, false)?;
     }
     let certificate = CertificateDer::from_pem_file(&certificate_path).with_context(|| wrong(&certificate_path))?;
     let key = PrivateKeyDer::from_pem_file(&key_path).with_context(|| wrong(&key_path))?;
@@ -77,9 +79,9 @@ fn certified(
 }
 
 /// Only a wrapper of the key. Nobody who knows us looks at the name and the dates.
-fn certificate(key: &KeyPair) -> Result<String> {
-    let mut params = CertificateParams::new(vec!["localhost".to_owned()])?;
-    params.distinguished_name.push(DnType::CommonName, "http-remote-pc-control");
+pub(crate) fn certificate(key: &KeyPair, name: &str, hosts: &[&str]) -> Result<String> {
+    let mut params = CertificateParams::new(hosts.iter().map(|host| (*host).to_owned()).collect::<Vec<_>>())?;
+    params.distinguished_name.push(DnType::CommonName, name);
     params.not_before = OffsetDateTime::now_utc() - Duration::days(1);
     params.not_after = params.not_before + Duration::days(36500);
     Ok(params.self_signed(key)?.pem())

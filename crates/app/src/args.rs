@@ -2,6 +2,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use clap::builder::{OsStr, Resettable};
 use clap::{Parser, ValueEnum};
 
 use crate::config::LogLevel;
@@ -18,9 +19,12 @@ pub struct Args {
     #[arg(long, value_enum)]
     pub log_level: Option<LogLevel>,
     /// Folder with config.json, private.key and the public keys of PCs that may control this one (allowed)
-    /// [default: http-remote-pc-control in %APPDATA% or ~/.config]
-    #[arg(long)]
+    #[arg(long, default_value = Resettable::from(default_config_dir()))]
     pub config_dir: Option<PathBuf>,
+    /// Lets another program control this PC, like Postman or your script: creates <NAME>.crt and <NAME>.key for it in the
+    /// current folder, allows its key and exits. No restart needed
+    #[arg(long, value_name = "NAME")]
+    pub create_client: Option<String>,
     /// Set by the app itself, so that it asks Windows for administrator rights only once
     #[arg(long, hide = true)]
     pub restarted_as_admin: bool,
@@ -37,17 +41,20 @@ impl Args {
     }
 
     pub fn config_dir(&self) -> Result<PathBuf> {
-        if let Some(dir) = &self.config_dir {
-            return std::path::absolute(dir).with_context(|| format!("Wrong path {}", dir.display()));
-        }
-        let (variable, folder) =
-            if cfg!(windows) { ("APPDATA", "AppData/Roaming") } else { ("XDG_CONFIG_HOME", ".config") };
-        let config = match std::env::var_os(variable).filter(|v| !v.is_empty()) {
-            Some(dir) => PathBuf::from(dir),
-            None => std::env::home_dir().context("There is no home directory")?.join(folder),
-        };
-        Ok(config.join("http-remote-pc-control"))
+        let dir = self.config_dir.as_deref().context("There is no home directory, pass --config-dir")?;
+        std::path::absolute(dir).with_context(|| format!("Wrong path {}", dir.display()))
     }
+}
+
+/// `--help` shows it. `None` without a home directory.
+fn default_config_dir() -> Option<OsStr> {
+    let (variable, folder) =
+        if cfg!(windows) { ("APPDATA", "AppData/Roaming") } else { ("XDG_CONFIG_HOME", ".config") };
+    let config = match std::env::var_os(variable).filter(|v| !v.is_empty()) {
+        Some(dir) => PathBuf::from(dir),
+        None => std::env::home_dir()?.join(folder),
+    };
+    Some(config.join("http-remote-pc-control").into_os_string().into())
 }
 
 #[cfg(test)]

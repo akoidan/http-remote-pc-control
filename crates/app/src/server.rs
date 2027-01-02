@@ -118,6 +118,11 @@ mod tests {
             let (identity, fingerprint) = own_certificate(algorithm);
             assert_eq!(ask(client().identity(identity).build().unwrap()).await, fingerprint);
         }
+        let allowed = identity::KeyFolder::new(temp.path().join("allowed"));
+        let files = identity::create_client("postman", temp.path(), &allowed).unwrap();
+        let pem = [files.certificate, files.key].map(|path| std::fs::read(path).unwrap()).concat();
+        let client = client().identity(Identity::from_pem(&pem).unwrap()).build().unwrap();
+        assert_eq!(ask(client).await, allowed.get("postman").unwrap().unwrap().fingerprint());
         // the same certificate after a restart
         identity::server_config(&key, temp.path()).unwrap();
         assert_eq!(std::fs::read(temp.path().join("https.crt")).unwrap(), file);

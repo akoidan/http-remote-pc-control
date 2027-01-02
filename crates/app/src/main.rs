@@ -27,7 +27,12 @@ fn main() {
 
 /// Ends the process.
 fn start() {
-    let args = Args::parse();
+    let args = Args::try_parse().unwrap_or_else(|e| {
+        // also --help and --version
+        let _ = e.print();
+        native::wait_for_key();
+        std::process::exit(e.exit_code());
+    });
     let queue = LogQueue::start(log_queue::print);
     let config = args.config_dir().and_then(|dir| Ok((Config::load_or_create(&dir.join("config.json"))?, dir)));
     // the argument wins, and a broken config can't say what it wants
@@ -39,6 +44,9 @@ fn start() {
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio runtime");
     let result = runtime.block_on(api::with_request_id("init".into(), async {
         let (config, dir) = config?;
+        if let Some(name) = &args.create_client {
+            return create_client(name, &config, &dir);
+        }
         // without a terminal nobody would expect the question
         if !args.restarted_as_admin && terminal::is_terminal() && native::restart_as_admin(&args.for_admin(&dir))? {
             return Ok(());
@@ -47,10 +55,25 @@ fn start() {
     }));
     if let Err(e) = &result {
         error!("{e:#}");
-        native::wait_for_key();
     }
     queue.flush(Duration::from_secs(1));
+    if result.is_err() || args.create_client.is_some() {
+        native::wait_for_key();
+    }
     std::process::exit(result.is_err().into());
+}
+
+fn create_client(name: &str, config: &Config, dir: &Path) -> Result<()> {
+    let allowed = KeyFolder::new(dir.join("allowed"));
+    let files = identity::create_client(name, &std::env::current_dir()?, &allowed)?;
+    info!("Certificate: {}", files.certificate.display());
+    info!("Secret key: {}", files.key.display());
+    info!(
+        "{name} can control this PC now, on port {}. To stop that delete {name}.pub in {}",
+        config.port,
+        allowed.dir().display()
+    );
+    Ok(())
 }
 
 async fn run(config: &Config, dir: &Path) -> Result<()> {

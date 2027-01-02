@@ -79,12 +79,17 @@ Other files in this folder:
 
 All requests are described on [GitHub Pages](https://akoidan.github.io/http-remote-pc-control/), and in [`openapi.json`](https://github.com/akoidan/http-remote-pc-control/releases/latest/download/openapi.json).
 
-Your program needs its own key. Create it and copy `my-script.pub` to `allowed`:
+Your program needs its own key. Create it on the controlled PC:
 ```bash
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 36500 -subj /CN=my-script -keyout my-script.key -out my-script.crt
-openssl pkey -in my-script.key -pubout -out my-script.pub
+http-remote-pc-control --create-client my-script
 ```
-Then use it, here with Node.js:
+It makes `my-script.crt` and `my-script.key` in the current folder, and they work right away. Move them to the PC with your program and keep the `.key` secret. To take the access away, delete `my-script.pub` in `allowed`.
+
+**Postman:** in **Settings** → **Certificates** → **Add Certificate** enter the address and the port of the controlled PC, and select the two files. In **Settings** → **General** turn off **SSL certificate verification**, because the PC has no certificate from an official authority.
+
+**curl:** `curl --insecure --cert my-script.crt --key my-script.key https://192.168.1.20:5525/app/ping`. On Windows run it in WSL: the curl of Windows and of Git Bash can't read these files.
+
+**Node.js:**
 ```js
 const {readFileSync} = require('fs');
 const {request} = require('https');
@@ -97,7 +102,7 @@ const req = request({
   headers: {'content-type': 'application/json'},
   key: readFileSync('my-script.key'),
   cert: readFileSync('my-script.crt'),
-  ca: readFileSync('https.crt'), // copied from the controlled PC, so that no other one is trusted
+  ca: readFileSync('https.crt'), // from the config folder of the controlled PC. Node.js only connects to PCs it knows
   checkServerIdentity: () => undefined, // the name in it is always localhost
 }, res => {
   console.log(res.statusCode);

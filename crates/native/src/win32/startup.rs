@@ -7,8 +7,8 @@ use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
 use windows::Win32::System::Console::{
     CONSOLE_MODE, ENABLE_EXTENDED_FLAGS, ENABLE_INSERT_MODE, ENABLE_QUICK_EDIT_MODE,
-    ENABLE_VIRTUAL_TERMINAL_PROCESSING, GetConsoleMode, GetStdHandle, INPUT_RECORD, KEY_EVENT, ReadConsoleInputW,
-    STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, SetConsoleMode,
+    ENABLE_VIRTUAL_TERMINAL_PROCESSING, GetConsoleMode, GetConsoleProcessList, GetStdHandle, INPUT_RECORD, KEY_EVENT,
+    ReadConsoleInputW, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, SetConsoleMode,
 };
 use windows::Win32::System::Threading::{
     ABOVE_NORMAL_PRIORITY_CLASS, GetCurrentProcess, OpenProcessToken, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
@@ -138,14 +138,20 @@ pub fn is_elevated(process: HANDLE) -> Result<bool> {
     Ok(elevation.TokenIsElevated != 0)
 }
 
-/// The window would close before anybody can read the error.
+/// A window that was opened only for this app closes together with it, before anybody can read the text. Happens after
+/// a double click, and if Windows starts the app as administrator from an ordinary terminal. Doesn't wait in a terminal
+/// that stays open.
 pub fn wait_for_key() {
+    // the number of programs that use this console, also if there are more than fit in
+    if unsafe { GetConsoleProcessList(&mut [0; 2]) } != 1 {
+        return;
+    }
     let Ok(input) = (unsafe { GetStdHandle(STD_INPUT_HANDLE) }) else { return };
     let mut mode = CONSOLE_MODE::default();
     if unsafe { GetConsoleMode(input, &mut mode) }.is_err() {
         return; // not a console
     }
-    info!("Press any key to exit...");
+    println!("Press any key to exit...");
     let mut records = [INPUT_RECORD::default()];
     let mut count = 0;
     while unsafe { ReadConsoleInputW(input, &mut records, &mut count) }.is_ok() {

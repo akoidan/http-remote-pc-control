@@ -79,20 +79,19 @@
     {
       'curl': {
         elements: [
-          '  --cert cert.pem \\',
-          '  --key key.pem \\',
-          '  --cacert ca-cert.pem \\',
+          '  --cert my-script.crt \\',
+          '  --key my-script.key \\',
           '  --insecure \\'
         ]
       },
       'node / native': {
         elements: [
           "let agent= new Agent({",
-          "  cert: await readFile('./gencert/client/cert.pem', 'utf8'),",
-          "  key: await readFile('./gencert/client/key.pem', 'utf8'),",
-          "  ca: await readFile('./gencert/client/ca-cert.pem', 'utf8'),",
-          "  rejectUnauthorized: true, // force to fail upon wrong public keys",
-          "  checkServerIdentity: () => undefined, // we don't care about domain name, since we rely on PK in mtls",
+          "  cert: await readFile('my-script.crt', 'utf8'),",
+          "  key: await readFile('my-script.key', 'utf8'),",
+          "  ca: await readFile('https.crt', 'utf8'), // from the config folder of the controlled PC",
+          "  rejectUnauthorized: true, // only connect to this PC",
+          "  checkServerIdentity: () => undefined, // the name in it is always localhost",
           "});"
         ]
       }
