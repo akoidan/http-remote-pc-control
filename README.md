@@ -16,11 +16,11 @@ Only accepted PCs can control this one.
 
 | System | How |
 |---|---|
-| Windows | Download `http-remote-pc-control.exe` from [releases](https://github.com/akoidan/http-remote-pc-control/releases) and run it. It asks for administrator rights |
-| Ubuntu | Download `http-remote-pc-control.deb` from [releases](https://github.com/akoidan/http-remote-pc-control/releases), then `sudo apt install ./http-remote-pc-control.deb` |
+| Windows | Download [`http-remote-pc-control.exe`](https://github.com/akoidan/http-remote-pc-control/releases/latest/download/http-remote-pc-control.exe) and run it. It asks for administrator rights |
+| Ubuntu | Download [`http-remote-pc-control.deb`](https://github.com/akoidan/http-remote-pc-control/releases/latest/download/http-remote-pc-control.deb), then `sudo apt install ./http-remote-pc-control.deb` |
 | Arch Linux | `yay -S http-remote-pc-control` |
-| Other Linux | Download `http-remote-pc-control.elf` from [releases](https://github.com/akoidan/http-remote-pc-control/releases), then `chmod +x http-remote-pc-control.elf`. Needs X11 |
-| macOS 11+ | `brew tap akoidan/http-remote-pc-control https://github.com/akoidan/http-remote-pc-control && brew trust akoidan/http-remote-pc-control && brew install http-remote-pc-control`. Or download `http-remote-pc-control.macos` from [releases](https://github.com/akoidan/http-remote-pc-control/releases), then `chmod +x http-remote-pc-control.macos && xattr -d com.apple.quarantine http-remote-pc-control.macos`, because it isn't signed by Apple. At the first start [allow it](#permission-on-macos) to control the Mac |
+| Other Linux | Download [`http-remote-pc-control.elf`](https://github.com/akoidan/http-remote-pc-control/releases/latest/download/http-remote-pc-control.elf), then `chmod +x http-remote-pc-control.elf`. Needs X11 |
+| macOS 11+ | `brew tap akoidan/http-remote-pc-control https://github.com/akoidan/http-remote-pc-control && brew trust akoidan/http-remote-pc-control && brew install http-remote-pc-control`. Or download [`http-remote-pc-control.macos`](https://github.com/akoidan/http-remote-pc-control/releases/latest/download/http-remote-pc-control.macos), then `chmod +x http-remote-pc-control.macos && xattr -d com.apple.quarantine http-remote-pc-control.macos`, because it isn't signed by Apple. At the first start [allow it](#permission-on-macos) to control the Mac |
 
 ### Linux service
 Start it as the user who is logged in to X:
@@ -77,7 +77,7 @@ Other files in this folder:
 
 ## API
 
-All requests are described on [GitHub Pages](https://akoidan.github.io/http-remote-pc-control/), and in `openapi.json` in [releases](https://github.com/akoidan/http-remote-pc-control/releases).
+All requests are described on [GitHub Pages](https://akoidan.github.io/http-remote-pc-control/), and in [`openapi.json`](https://github.com/akoidan/http-remote-pc-control/releases/latest/download/openapi.json).
 
 Your program needs its own key. Create it and copy `my-script.pub` to `allowed`:
 ```bash
