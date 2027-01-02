@@ -1,8 +1,12 @@
-<p align="center"><img src="assets/http-remote-pc-control.svg" width="128" alt="HTTP Remote PC Control icon"></p>
+<div align="center">
+
+<img src="assets/http-remote-pc-control.svg" width="112" alt="HTTP Remote PC Control icon">
+
+# HTTP Remote PC Control
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/akoidan/http-remote-pc-control/blob/main/LICENSE) [![Coverage](https://coveralls.io/repos/github/akoidan/http-remote-pc-control/badge.svg?branch=main)](https://coveralls.io/github/akoidan/http-remote-pc-control?branch=main) [![Build Status](https://github.com/akoidan/http-remote-pc-control/actions/workflows/release.yaml/badge.svg)](https://github.com/akoidan/http-remote-pc-control/actions/workflows/release.yaml)
 
-# HTTP Remote PC Control
+</div>
 
 Lets your other PCs control this one: keyboard, mouse, windows, programs and files. Use it with [hotkey-hub](https://github.com/akoidan/hotkey-hub) to do that with hotkeys, or call its [HTTP API](#api) from your own programs.
 
