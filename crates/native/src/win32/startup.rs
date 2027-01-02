@@ -81,7 +81,7 @@ pub fn check_permissions() -> Result<()> {
 }
 
 /// Windows asks the user for permission and starts this app again in a new window. False if it's admin already.
-pub fn restart_as_admin(arguments: &[OsString]) -> Result<bool> {
+pub fn restart_with_rights(arguments: &[OsString]) -> Result<bool> {
     if is_elevated(unsafe { GetCurrentProcess() })? {
         return Ok(false);
     }

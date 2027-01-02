@@ -42,13 +42,16 @@ fn start() {
     native::prepare_console();
     // everything happens on this thread, like in Node
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio runtime");
+    if args.restarted {
+        tracing::debug!("Started again to get more rights");
+    }
     let result = runtime.block_on(api::with_request_id("init".into(), async {
         let (config, dir) = config?;
         if let Some(name) = &args.create_client {
             return create_client(name, &config, &dir);
         }
         // without a terminal nobody would expect the question
-        if !args.restarted_as_admin && terminal::is_terminal() && native::restart_as_admin(&args.for_admin(&dir))? {
+        if !args.restarted && terminal::is_terminal() && native::restart_with_rights(&args.for_restart(&dir))? {
             return Ok(());
         }
         run(&config, &dir).await

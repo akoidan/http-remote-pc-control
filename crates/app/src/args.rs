@@ -25,15 +25,15 @@ pub struct Args {
     /// current folder, allows its key and exits. No restart needed
     #[arg(long, value_name = "NAME")]
     pub create_client: Option<String>,
-    /// Set by the app itself, so that it asks Windows for administrator rights only once
+    /// Set by the app itself when it starts again to get more rights, so that it does it only once
     #[arg(long, hide = true)]
-    pub restarted_as_admin: bool,
+    pub restarted: bool,
 }
 
 impl Args {
-    /// The folder is always passed, because the administrator can be another user with another %APPDATA%.
-    pub fn for_admin(&self, config_dir: &Path) -> Vec<OsString> {
-        let mut arguments = vec!["--restarted-as-admin".into(), "--config-dir".into(), config_dir.into()];
+    /// The folder is always passed, because on Windows the administrator can be another user with another %APPDATA%.
+    pub fn for_restart(&self, config_dir: &Path) -> Vec<OsString> {
+        let mut arguments = vec!["--restarted".into(), "--config-dir".into(), config_dir.into()];
         if let Some(level) = self.log_level.and_then(|level| level.to_possible_value()) {
             arguments.extend(["--log-level".into(), level.get_name().into()]);
         }
@@ -63,11 +63,11 @@ mod tests {
     use crate::config::LogLevel;
 
     #[test]
-    fn the_admin_process_gets_the_same_settings() {
+    fn the_restarted_app_gets_the_same_settings() {
         let args = Args::parse_from(["app", "--log-level", "debug"]);
         let dir = Path::new("/my folder");
-        let admin = Args::parse_from([OsString::from("app")].into_iter().chain(args.for_admin(dir)));
-        assert!(admin.restarted_as_admin);
-        assert_eq!((admin.log_level, admin.config_dir.as_deref()), (Some(LogLevel::Debug), Some(dir)));
+        let restarted = Args::parse_from([OsString::from("app")].into_iter().chain(args.for_restart(dir)));
+        assert!(restarted.restarted);
+        assert_eq!((restarted.log_level, restarted.config_dir.as_deref()), (Some(LogLevel::Debug), Some(dir)));
     }
 }

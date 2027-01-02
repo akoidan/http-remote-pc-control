@@ -31,7 +31,7 @@ journalctl --user -o cat -u http-remote-pc-control -f # logs
 A service can't ask whether to accept a PC. To pair, turn on `oneTimePassword` and `autoAccept` in the [settings](#settings): the password is in the logs. Turn them off afterwards.
 
 ### Permission on macOS
-macOS asks for it at the first start: turn the app on in **System Settings** → **Privacy & Security** → **Accessibility** and start it again. If you start it in a terminal, the terminal needs it instead. After an update you may have to do it again: remove the app from the list and add it.
+macOS asks for it at the first start: turn the app on in **System Settings** → **Privacy & Security** → **Accessibility** and start it again. Your terminal doesn't need it. If the terminal already has it, the app uses that and doesn't ask. After an update you may have to do it again: remove the app from the list and add it.
 
 Some things are different on a Mac:
 - `meta`, `win` and `cmd` are Command, `alt` is Option.
