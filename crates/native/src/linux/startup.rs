@@ -15,8 +15,8 @@ pub fn check_permissions() -> Result<()> {
     Ok(())
 }
 
-/// Only Windows needs it.
-pub fn restart_as_admin(_arguments: &[OsString]) -> Result<bool> {
+/// Only Windows and macOS need it.
+pub fn restart_with_rights(_arguments: &[OsString]) -> Result<bool> {
     Ok(false)
 }
 

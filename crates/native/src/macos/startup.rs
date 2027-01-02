@@ -1,8 +1,11 @@
-use std::ffi::OsString;
+use std::ffi::{CString, OsString, c_int, c_short, c_void};
+use std::os::unix::ffi::OsStrExt;
+use std::ptr::{null, null_mut};
 
 use anyhow::{Result, ensure};
-use objc2_application_services::{AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt};
+use objc2_application_services::{AXIsProcessTrusted, AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt};
 use objc2_core_foundation::{CFBoolean, CFDictionary, CFRunLoop};
+use tracing::debug;
 
 /// macOS only allows some calls on the main thread, and only while it waits for events. So `app` gets another thread.
 /// It has to end the process itself.
@@ -26,15 +29,55 @@ pub fn check_permissions() -> Result<()> {
     };
     ensure!(
         trusted,
-        "This app isn't allowed to control this Mac. Turn it on in System Settings > Privacy & Security > \
-         Accessibility and start it again. If you start it in a terminal, turn on the terminal instead"
+        "This app isn't allowed to control this Mac. Turn on http-remote-pc-control in System Settings > Privacy & \
+         Security > Accessibility and start it again. If macOS asks about your terminal, turn on the terminal instead"
     );
     Ok(())
 }
 
-/// Only Windows needs it.
-pub fn restart_as_admin(_arguments: &[OsString]) -> Result<bool> {
+/// macOS looks at the permission of the program that has started this one, usually a terminal. If that one isn't allowed,
+/// this app starts again as a program of its own, so that only the app has to be allowed and not the whole terminal.
+/// It's the same process in the same window. Only returns if that isn't needed or doesn't work.
+pub fn restart_with_rights(arguments: &[OsString]) -> Result<bool> {
+    // SAFETY: has no arguments
+    if !unsafe { AXIsProcessTrusted() }
+        && let Err(e) = restart_on_its_own(arguments)
+    {
+        debug!("The terminal has to be allowed, this app can't start on its own: {e:#}");
+    }
     Ok(false)
+}
+
+fn restart_on_its_own(arguments: &[OsString]) -> Result<()> {
+    type Disclaim = unsafe extern "C" fn(*mut libc::posix_spawnattr_t, c_int) -> c_int;
+    let program = std::env::current_exe()?.into_os_string();
+    let strings = [&program].into_iter().chain(arguments).map(|text| CString::new(text.as_bytes()));
+    let strings = strings.collect::<Result<Vec<_>, _>>()?;
+    let mut pointers: Vec<_> = strings.iter().map(|text| text.as_ptr().cast_mut()).collect();
+    pointers.push(null_mut());
+    let check = |code: c_int| if code == 0 { Ok(()) } else { Err(std::io::Error::from_raw_os_error(code)) };
+    // SAFETY: the strings live until the end, and the list of them ends with a null. The function isn't documented, so
+    // it's looked up: terminals and debuggers use it with these types, and without it there's an error
+    unsafe {
+        let disclaim = libc::dlsym(libc::RTLD_DEFAULT, c"responsibility_spawnattrs_setdisclaim".as_ptr());
+        ensure!(!disclaim.is_null(), "this macOS doesn't have the function for it");
+        let disclaim = std::mem::transmute::<*mut c_void, Disclaim>(disclaim);
+        let mut attributes: libc::posix_spawnattr_t = null_mut();
+        check(libc::posix_spawnattr_init(&raw mut attributes))?;
+        // replaces this process instead of starting another one
+        check(libc::posix_spawnattr_setflags(&raw mut attributes, libc::POSIX_SPAWN_SETEXEC as c_short))?;
+        check(disclaim(&raw mut attributes, 1))?;
+        let environment = *libc::_NSGetEnviron();
+        check(libc::posix_spawn(
+            null_mut(),
+            pointers[0],
+            null(),
+            &raw const attributes,
+            pointers.as_ptr(),
+            environment,
+        ))?;
+    }
+    Ok(())
 }
 
 /// Only Windows closes the window together with the app.
