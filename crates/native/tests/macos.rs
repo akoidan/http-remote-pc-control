@@ -20,7 +20,7 @@ mod macos {
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
-    use native::{Bounds, MouseButton, MousePosition, NativeModule, WindowAction, create};
+    use native::{Bounds, MouseButton, MousePosition, NativeModule, ScrollDirection, WindowAction, create};
     use objc2::rc::Retained;
     use objc2::{MainThreadMarker, MainThreadOnly};
     use objc2_app_kit::{
@@ -28,7 +28,7 @@ mod macos {
         NSTextView, NSWindow, NSWindowStyleMask,
     };
     use objc2_application_services::AXIsProcessTrusted;
-    use objc2_core_graphics::{CGEventSource, CGEventSourceStateID};
+    use objc2_core_graphics::{CGEventSource, CGEventSourceStateID, CGPreflightScreenCaptureAccess};
     use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSPoint, NSRect, NSSize, NSString};
 
     const TITLE: &str = "Test window, long title: ї 😀";
@@ -42,6 +42,8 @@ mod macos {
         Key(u16, [bool; 4]),
         /// Number of the button and 2 for a double click.
         Click(isize, isize),
+        /// Lines up and left, negative for down and right.
+        Scroll(i64, i64),
     }
 
     /// What the windows got so far.
@@ -108,6 +110,7 @@ mod macos {
                 received.events.push(key);
             }
             "click" => received.events.push(Event::Click(numbers()[0] as isize, numbers()[1] as isize)),
+            "scroll" => received.events.push(Event::Scroll(numbers()[0], numbers()[1])),
             _ => panic!("{line}"),
         }
     }
@@ -178,6 +181,9 @@ mod macos {
             NSEventType::LeftMouseDown | NSEventType::RightMouseDown | NSEventType::OtherMouseDown => {
                 println!("click {} {}", event.buttonNumber(), event.clickCount());
             }
+            NSEventType::ScrollWheel => {
+                println!("scroll {} {}", event.deltaY().round(), event.deltaX().round());
+            }
             _ => {}
         }
     }
@@ -205,6 +211,9 @@ mod macos {
         windows(native, pid, window, other);
         keys(native, window, shared);
         mouse_buttons(native, window, shared);
+        wheel(native, window, shared);
+        clipboard(native);
+        screenshots(native, window);
         if let Ok(front) = front {
             let _ = native.set_window_active(front);
         }
@@ -376,5 +385,64 @@ mod macos {
         let monitors = native.get_monitors().unwrap();
         let mut bounds = monitors.iter().map(|&mid| native.get_monitor_info(mid).unwrap().bounds);
         assert!(bounds.any(|b| (b.x..b.x + b.width).contains(&mouse.x) && (b.y..b.y + b.height).contains(&mouse.y)));
+    }
+
+    fn wheel(native: &dyn NativeModule, window: i64, shared: &Shared) {
+        native.set_window_active(window).unwrap();
+        let bounds = native.get_window_info(window).unwrap().bounds;
+        native.set_mouse_position(MousePosition { x: bounds.x + 100, y: bounds.y + 100 }).unwrap();
+        for (direction, steps, expected) in [
+            (ScrollDirection::Down, 1, (-3, 0)),
+            (ScrollDirection::Down, 10, (-30, 0)),
+            (ScrollDirection::Up, 2, (6, 0)),
+            (ScrollDirection::Left, 1, (0, 3)),
+            (ScrollDirection::Right, 2, (0, -6)),
+        ] {
+            shared.lock().unwrap().events.clear();
+            native.scroll(direction, steps).unwrap();
+            // macOS joins events that come fast
+            until(expected, || {
+                shared.lock().unwrap().events.iter().fold((0, 0), |sum, event| match event {
+                    Event::Scroll(y, x) => (sum.0 + y, sum.1 + x),
+                    _ => sum,
+                })
+            });
+        }
+    }
+
+    fn clipboard(native: &dyn NativeModule) {
+        let before = native.get_clipboard().unwrap();
+        if before.is_empty() && std::env::var_os("CI").is_none() {
+            println!("The clipboard isn't tested, it may have something that isn't text");
+            return;
+        }
+        let text = "Тест ї 😀\nline";
+        native.set_clipboard(text).unwrap();
+        let after = native.get_clipboard().unwrap();
+        native.set_clipboard(&before).unwrap();
+        assert_eq!(after, text);
+    }
+
+    fn screenshots(native: &dyn NativeModule, window: i64) {
+        // asking for a screenshot would show the system dialog
+        if !CGPreflightScreenCaptureAccess() {
+            println!("SKIPPED: there is no Screen Recording permission, screenshots are not tested");
+            return;
+        }
+        let inside = Bounds { x: 220, y: 150, width: 400, height: 250 };
+        native.set_window_bounds(window, inside).unwrap();
+        native.set_window_active(window).unwrap();
+        pause();
+        let image = native.capture_window(window).unwrap();
+        assert_eq!((image.width, image.height), (400, 250));
+        // the text field is black in the dark mode, the title above it is never the same as the field
+        let pixel = |x, y| image.crop(Bounds { x, y, width: 1, height: 1 }).rgb;
+        assert_eq!(pixel(200, 120), pixel(200, 240));
+        assert_ne!(pixel(200, 120), pixel(300, 5));
+        // the same place of the whole screen
+        let screen = native.capture_screen(Bounds { x: 420, y: 270, width: 20, height: 10 }).unwrap();
+        assert_eq!((screen.width, screen.height), (20, 10));
+        assert_eq!(screen.rgb[..3], pixel(200, 120));
+        println!("screenshots work");
     }
 }

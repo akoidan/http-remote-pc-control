@@ -48,7 +48,7 @@ The app runs in a Terminal window. It doesn't add the command `http-remote-pc-co
 ### Permission on macOS
 macOS asks for it at the first start: turn the app on in **System Settings** → **Privacy & Security** → **Accessibility** and start it again. Your terminal doesn't need it. If the terminal already has it, the app uses that and doesn't ask. After an update you may have to do it again: remove the app from the list and add it.
 
-Screenshots need one more permission in the same place: **Screen Recording**. macOS asks for it at the first screenshot.
+Screenshots need one more permission in the same place: **Screen Recording**. macOS asks for it at the first screenshot, start the app again after that. If your terminal already has the Accessibility permission, macOS asks for the terminal instead of the app. Newer versions of macOS also ask from time to time whether the app may "bypass the system private window picker": click **Allow**.
 
 Some things are different on a Mac:
 - `meta`, `win` and `cmd` are Command, `alt` is Option.

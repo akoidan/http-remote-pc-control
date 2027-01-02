@@ -154,14 +154,22 @@ impl FileService {
 }
 
 fn open(path: &Path) -> Result<Download> {
-    if fs::metadata(path)?.is_dir() {
+    let info = fs::metadata(path)?;
+    if info.is_dir() {
         let mut files = Vec::new();
         add_folder(path, "", &mut files)?;
         return Ok(Download::Folder(files));
     }
+    only_normal_file(&info, path)?;
     let file = File::open(path)?;
     let size = file.metadata()?.len();
     Ok(Download::File { file: tokio::fs::File::from_std(file), size })
+}
+
+/// Opening a named pipe waits until somebody writes to it, maybe forever.
+fn only_normal_file(info: &fs::Metadata, path: &Path) -> Result<()> {
+    ensure!(info.is_file(), "{} isn't a normal file", path.display());
+    Ok(())
 }
 
 /// Finds all problems before anything is sent, later there is no way to explain them.
@@ -178,11 +186,13 @@ fn add_folder(folder: &Path, prefix: &str, files: &mut Vec<FileInFolder>) -> Res
         let name = entry.file_name();
         let name = name.to_str().filter(|name| !name.contains(['\r', '\n']));
         let name = format!("{prefix}{}", name.with_context(|| format!("{} has a wrong name", path.display()))?);
-        if fs::metadata(&path).with_context(|| problem(&path))?.is_dir() {
+        let info = fs::metadata(&path).with_context(|| problem(&path))?;
+        if info.is_dir() {
             // it can lead back to a folder above and never end
             ensure!(!entry.file_type()?.is_symlink(), "{} is a link to a folder", path.display());
             add_folder(&path, &format!("{name}/"), files)?;
         } else {
+            only_normal_file(&info, &path)?;
             let size = File::open(&path).and_then(|file| file.metadata()).with_context(|| problem(&path))?.len();
             files.push(FileInFolder { name, path: Some(path), size });
         }
@@ -418,6 +428,20 @@ mod tests {
         std::fs::create_dir(temp.path().join("none")).unwrap();
         let (status, _, body) = get(temp.path(), "/file?path=none").await;
         assert!(status == 200 && body.ends_with(b"--\r\n") && body.len() == 38);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn named_pipes_are_refused() {
+        let temp = TempDir::new().unwrap();
+        std::fs::create_dir(temp.path().join("maps")).unwrap();
+        let pipe = temp.path().join("maps/pipe");
+        assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+        for uri in ["/file?path=maps", "/file?path=maps/pipe"] {
+            let (status, _, body) = get(temp.path(), uri).await;
+            let body = String::from_utf8(body).unwrap();
+            assert!(status == 400 && body.contains("maps/pipe isn't a normal file"), "{body}");
+        }
     }
 
     #[tokio::test]
