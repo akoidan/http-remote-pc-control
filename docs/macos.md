@@ -1,6 +1,6 @@
 # Add macOS support
 
-> **Status, 2027-01-01:** released in 4.2.0 of both apps. Left: autostart with `launchd`, and a certificate that keeps the permission after updates.
+> **Status, 2027-01-01:** released in 4.2.0 of both apps. Left: autostart with `launchd`, a certificate that keeps the permission after updates, and an [`.app` with the icon](#next-an-app-with-the-icon).
 
 For both [hotkey-hub](https://github.com/akoidan/hotkey-hub) and http-remote-pc-control, on the branch `macos-support` of each. Intel and Apple Silicon.
 
@@ -98,6 +98,17 @@ Coordinates are points, not pixels: a Retina display with 4096 pixels is 2048 wi
 8. **Release:** one file for both processors, autostart with `launchd`, README and CONTRIBUTING.
 
 **Done when:** all tests pass on Intel here and on Apple Silicon on GitHub, clippy has no warnings, and a hotkey on the Mac controls another PC and the other way round.
+
+## Next: an `.app` with the icon
+For both apps. Nothing of this is built or tried yet.
+
+- **Why:** on macOS an icon belongs to an `.app`, a single file can't have one. The icon is `assets/<name>.svg` in each repo, macOS needs an `.icns` made from it.
+- **It still runs in a terminal**, without a window of its own. A double-clicked `.app` has no terminal, so it only opens Terminal and starts the program there. The Dock then shows the icon of Terminal.
+- **The single file and the formula stay**, for people who use a terminal.
+- **Homebrew:** a cask in `Casks/` of the same repo, installed with `brew install --cask`. It should also add the command, like the formula does. To check: whether both can have the same name.
+- **Not signed:** macOS blocks downloaded apps that aren't signed. To try: what the user has to click, and whether the cask can avoid it.
+- **Accessibility permission** of http-remote-pc-control: to check whether macOS asks for the `.app`, for Terminal or for the program, and whether it stays after an update.
+- **Release:** build the `.app` in `release.yaml`, pack it, and update the version and checksum of the cask like those of the formula.
 
 ## Found while porting
 - **Layouts and screens only work on the main thread**, otherwise macOS can stop the app. So it waits for events, and the app runs on another thread.
