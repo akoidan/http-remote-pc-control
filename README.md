@@ -8,7 +8,7 @@
 
 </div>
 
-Lets your other PCs control this one: keyboard, mouse, windows, programs and files. Use it with [hotkey-hub](https://github.com/akoidan/hotkey-hub) to do that with hotkeys, or call its [HTTP API](#api) from your own programs.
+Lets your other PCs control this one: keyboard, mouse, windows, programs, files, clipboard and screenshots. Use it with [hotkey-hub](https://github.com/akoidan/hotkey-hub) to do that with hotkeys, or call its [HTTP API](#api) from your own programs.
 
 ## Quick start
 
@@ -48,6 +48,8 @@ The app runs in a Terminal window. It doesn't add the command `http-remote-pc-co
 ### Permission on macOS
 macOS asks for it at the first start: turn the app on in **System Settings** → **Privacy & Security** → **Accessibility** and start it again. Your terminal doesn't need it. If the terminal already has it, the app uses that and doesn't ask. After an update you may have to do it again: remove the app from the list and add it.
 
+Screenshots need one more permission in the same place: **Screen Recording**. macOS asks for it at the first screenshot.
+
 Some things are different on a Mac:
 - `meta`, `win` and `cmd` are Command, `alt` is Option.
 - `hide` hides the whole app, and the opacity of windows can't be changed.
@@ -81,6 +83,9 @@ Without these settings Windows stops it after 3 days or on battery, and gives it
 | `pairing` | `true` | new PCs can ask for access. Accepted ones always work |
 | `oneTimePassword` | `false` | 6 digits from this PC have to be typed on the other one first |
 | `autoAccept` | `false` | the right password is enough, nobody has to accept. Needs `oneTimePassword` |
+| `api` | all `true` | what other PCs may use: `keyboard`, `mouse`, `windows`, `processes`, `files`, `clipboard`, `screenshots`. `false` turns one off for everybody |
+
+To only let others watch, turn off `keyboard`, `mouse`, `processes` and `files` together. One of them is enough to turn the rest on again, e.g. by typing into a terminal.
 
 Other files in this folder:
 

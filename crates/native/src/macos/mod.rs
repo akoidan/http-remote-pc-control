@@ -9,5 +9,6 @@ pub mod module;
 mod monitor;
 mod mouse;
 pub mod process;
+mod screen;
 pub mod startup;
 mod window;

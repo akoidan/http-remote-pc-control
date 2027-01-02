@@ -1,4 +1,5 @@
-use aide::openapi::OpenApi;
+use aide::openapi::{MediaType, OpenApi, Response, SchemaObject};
+use schemars::json_schema;
 use serde_json::{Value, json};
 
 use crate::routes;
@@ -42,6 +43,15 @@ pub fn openapi() -> Value {
         },
         "security": [{"clientCertAuth": []}],
     })
+}
+
+/// An answer that isn't JSON, with all types it can have.
+pub fn file_response(types: &[&str]) -> Response {
+    let json_schema = json_schema!({"type": "string", "format": "binary"});
+    let schema = SchemaObject { json_schema, external_docs: None, example: None };
+    let media = MediaType { schema: Some(schema), ..Default::default() };
+    let content = types.iter().map(|name| ((*name).to_owned(), media.clone())).collect();
+    Response { content, ..Default::default() }
 }
 
 fn operations(api: &mut Value) -> impl Iterator<Item = &mut Value> {

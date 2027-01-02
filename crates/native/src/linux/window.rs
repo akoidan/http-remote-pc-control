@@ -104,7 +104,7 @@ impl WindowNative for Linux {
 }
 
 impl Linux {
-    fn find_window(&self, wid: i64) -> Result<Window> {
+    pub fn find_window(&self, wid: i64) -> Result<Window> {
         const NOT_FOUND: &str = "Window with current id not found";
         let window = u32::try_from(wid).context(NOT_FOUND)?;
         self.connection.get_window_attributes(window)?.reply().context(NOT_FOUND)?;

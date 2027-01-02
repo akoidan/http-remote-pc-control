@@ -3,7 +3,7 @@ use x11rb::protocol::xproto::{BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, Connecti
 use x11rb::protocol::xtest::ConnectionExt as _;
 
 use super::module::Linux;
-use crate::{MouseButton, MouseNative, MousePosition};
+use crate::{MouseButton, MouseNative, MousePosition, ScrollDirection};
 
 impl MouseNative for Linux {
     fn set_mouse_button_to_state(&self, button: MouseButton, down: bool) -> Result<()> {
@@ -26,6 +26,23 @@ impl MouseNative for Linux {
     fn get_mouse_position(&self) -> Result<MousePosition> {
         let pointer = self.connection.query_pointer(self.root())?.reply()?;
         Ok(MousePosition { x: pointer.root_x.into(), y: pointer.root_y.into() })
+    }
+
+    /// X11 has buttons for the wheel.
+    fn scroll(&self, direction: ScrollDirection, steps: u32) -> Result<()> {
+        let button = match direction {
+            ScrollDirection::Up => 4,
+            ScrollDirection::Down => 5,
+            ScrollDirection::Left => 6,
+            ScrollDirection::Right => 7,
+        };
+        for _ in 0..steps {
+            for event in [BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT] {
+                let event = self.connection.xtest_fake_input(event, button, x11rb::CURRENT_TIME, x11rb::NONE, 0, 0, 0);
+                event?.check()?;
+            }
+        }
+        Ok(())
     }
 }
 

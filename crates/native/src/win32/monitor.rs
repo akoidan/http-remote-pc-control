@@ -1,8 +1,10 @@
 use std::ffi::c_void;
 
 use anyhow::{Context, Result};
-use windows::Win32::Foundation::{LPARAM, RECT};
-use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO};
+use windows::Win32::Foundation::{LPARAM, POINT, RECT};
+use windows::Win32::Graphics::Gdi::{
+    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint,
+};
 use windows::Win32::UI::Shell::GetScaleFactorForMonitor;
 use windows::Win32::UI::WindowsAndMessaging::MONITORINFOF_PRIMARY;
 use windows::core::BOOL;
@@ -32,6 +34,10 @@ impl MonitorNative for Win32 {
             scale: f64::from(scale) / 100.0,
             is_primary: info.dwFlags & MONITORINFOF_PRIMARY != 0,
         })
+    }
+
+    fn get_main_monitor(&self) -> Result<i64> {
+        Ok(unsafe { MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY) }.0 as i64)
     }
 }
 

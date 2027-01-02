@@ -7,6 +7,18 @@ use tracing::{debug, error, info};
 
 use crate::error::ApiError;
 
+/// A result that's too big or too private for the log, which only gets `shown`.
+pub struct Unlogged<T> {
+    pub value: T,
+    pub shown: String,
+}
+
+impl<T> Serialize for Unlogged<T> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.shown)
+    }
+}
+
 /// Logs a call of a service with its result, and turns an error into a 400. `args` is a tuple or an
 /// array.
 pub async fn run<T: Serialize>(

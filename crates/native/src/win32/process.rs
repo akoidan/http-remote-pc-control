@@ -3,6 +3,7 @@ use std::process::Command;
 
 use anyhow::{Context, Result, anyhow};
 use windows::Win32::Foundation::{ERROR_INVALID_PARAMETER, FILETIME};
+use windows::Win32::Globalization::{CP_OEMCP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
@@ -10,7 +11,7 @@ use windows::Win32::System::ProcessStatus::{
     GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
 };
 use windows::Win32::System::Threading::{
-    CREATE_NEW_PROCESS_GROUP, DETACHED_PROCESS, GetProcessTimes, OpenProcess, PROCESS_ACCESS_RIGHTS,
+    CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, DETACHED_PROCESS, GetProcessTimes, OpenProcess, PROCESS_ACCESS_RIGHTS,
     PROCESS_NAME_WIN32, PROCESS_QUERY_INFORMATION, PROCESS_TERMINATE, PROCESS_VM_READ, QueryFullProcessImageNameW,
     TerminateProcess,
 };
@@ -41,6 +42,23 @@ impl ProcessNative for Win32 {
 /// The process keeps running without this app and its console.
 pub fn detach(command: &mut Command) {
     command.creation_flags(DETACHED_PROCESS.0 | CREATE_NEW_PROCESS_GROUP.0);
+}
+
+/// For a program whose output is read. It gets a console that nobody sees, some programs need one.
+pub fn hide_console(command: &mut Command) {
+    command.creation_flags(CREATE_NO_WINDOW.0 | CREATE_NEW_PROCESS_GROUP.0);
+}
+
+/// Most console programs write in the old encoding of the system, newer ones in UTF-8.
+pub fn program_text(bytes: &[u8]) -> String {
+    if let Ok(text) = str::from_utf8(bytes) {
+        return text.to_owned();
+    }
+    let no_flags = MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0);
+    let length = unsafe { MultiByteToWideChar(CP_OEMCP, no_flags, bytes, None) };
+    let mut text = vec![0; length.max(0) as usize];
+    unsafe { MultiByteToWideChar(CP_OEMCP, no_flags, bytes, Some(&mut text)) };
+    String::from_utf16_lossy(&text)
 }
 
 /// Any part of the name without `.exe`. The order is the same as in PowerShell: by name, then by id. hotkey-hub configs

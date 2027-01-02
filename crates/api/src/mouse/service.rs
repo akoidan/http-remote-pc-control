@@ -5,7 +5,7 @@ use native::{MouseButton, MousePosition};
 use tracing::{debug, info};
 
 use crate::error::ApiError;
-use crate::mouse::dto::{MouseClickRequest, MouseMoveHumanRequest, MousePositionRR};
+use crate::mouse::dto::{MouseClickRequest, MouseMoveHumanRequest, MousePositionRR, MouseScrollRequest};
 use crate::run::run;
 use crate::{NativeThread, Random, sleep};
 
@@ -48,6 +48,11 @@ impl MouseService {
             native.set_mouse_button_to_state(button, false)
         });
         run("click", (&body,), work).await
+    }
+
+    pub async fn scroll(&self, body: MouseScrollRequest) -> Result<(), ApiError> {
+        let (direction, steps) = (body.direction.into(), body.steps);
+        run("scroll", (&body,), self.native.run(move |native| native.scroll(direction, steps))).await
     }
 
     pub async fn mouse_move_human(&self, event: MouseMoveHumanRequest) -> Result<(), ApiError> {

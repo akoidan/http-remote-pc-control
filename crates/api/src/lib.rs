@@ -1,6 +1,7 @@
 //! The HTTP API.
 
 mod app;
+mod clipboard;
 mod connect;
 mod error;
 mod file;
@@ -14,6 +15,8 @@ mod peer;
 mod process;
 mod request;
 mod run;
+mod screen;
+mod switches;
 mod valid;
 mod window;
 
@@ -30,15 +33,19 @@ pub use connect::service::{ConnectService, Decision, PairingSettings, PairingUi,
 pub use native_thread::NativeThread;
 pub use openapi::openapi;
 pub use peer::Peer;
-pub use process::dto::LaunchExeRequest;
+pub use process::dto::{CreateProcessResponse, LaunchExeRequest};
 pub use process::execute_service::{ExecuteService, OsExecuteService};
 pub use request::{request_id, with_request_id};
+pub use switches::Switches;
 
+use crate::clipboard::service::ClipboardService;
 use crate::file::service::FileService;
 use crate::keyboard::service::KeyboardService;
 use crate::monitor::service::MonitorService;
 use crate::mouse::service::MouseService;
 use crate::process::service::ProcessService;
+use crate::screen::service::ScreenService;
+use crate::switches::switched;
 use crate::window::service::WindowService;
 
 /// 0..1, tests use a fixed value.
@@ -50,6 +57,8 @@ pub(crate) struct Services {
     mouse: MouseService,
     window: WindowService,
     monitor: MonitorService,
+    screen: ScreenService,
+    clipboard: ClipboardService,
     process: ProcessService,
     file: FileService,
     connect: ConnectService,
@@ -61,18 +70,21 @@ pub fn router(
     execute: Arc<dyn ExecuteService>,
     random: Random,
     connect: ConnectService,
+    switches: &Switches,
 ) -> Router {
     let services = Services {
         keyboard: KeyboardService::new(native.clone(), random),
         mouse: MouseService::new(native.clone(), random),
         window: WindowService::new(native.clone()),
         monitor: MonitorService::new(native.clone()),
+        screen: ScreenService::new(native.clone()),
+        clipboard: ClipboardService::new(native.clone()),
         process: ProcessService::new(native, execute),
         file: FileService::new(downloads()),
         connect: connect.clone(),
     };
     let open: Router<Services> = connect::controller::routes().into();
-    let protected: Router<Services> = protected_routes().into();
+    let protected: Router<Services> = protected_routes(switches).into();
     // not on single endpoints, so a new one can't be forgotten
     let protected = protected.route_layer(from_fn_with_state(connect, peer::only_known_keys));
     request::with_logs(open.merge(protected).with_state(services))
@@ -85,19 +97,21 @@ fn downloads() -> Option<PathBuf> {
 
 /// For the documentation.
 fn routes() -> ApiRouter<Services> {
-    connect::controller::routes().merge(protected_routes())
+    connect::controller::routes().merge(protected_routes(&Switches::default()))
 }
 
 /// Only for paired PCs.
-fn protected_routes() -> ApiRouter<Services> {
+fn protected_routes(on: &Switches) -> ApiRouter<Services> {
+    let windows = window::controller::routes().merge(monitor::controller::routes());
     ApiRouter::new()
         .merge(app::controller::routes())
-        .merge(keyboard::controller::routes())
-        .merge(mouse::controller::routes())
-        .merge(window::controller::routes())
-        .merge(monitor::controller::routes())
-        .merge(process::controller::routes())
-        .merge(file::controller::routes())
+        .merge(switched("keyboard", on.keyboard, keyboard::controller::routes()))
+        .merge(switched("mouse", on.mouse, mouse::controller::routes()))
+        .merge(switched("windows", on.windows, windows))
+        .merge(switched("processes", on.processes, process::controller::routes()))
+        .merge(switched("files", on.files, file::controller::routes()))
+        .merge(switched("clipboard", on.clipboard, clipboard::controller::routes()))
+        .merge(switched("screenshots", on.screenshots, screen::controller::routes()))
 }
 
 async fn sleep(ms: f64) {

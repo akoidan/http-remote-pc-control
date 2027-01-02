@@ -82,11 +82,18 @@ impl ProcessResponse {
 }
 
 /// Information about created process
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Default, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
 #[schemars(rename = "CreateProcessResponseDto")]
 pub struct CreateProcessResponse {
     /// Process ID
     pub pid: i64,
+    /// Only with `returnOutput`. Missing if the program was killed by a signal
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exit_code: Option<i32>,
+    /// What the program has printed, normal text and errors. Only with `returnOutput`, and not more than 1 MB
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, Validate, JsonSchema)]
@@ -105,6 +112,9 @@ pub struct LaunchExeRequest {
     /// Blocks current request execution for this time in miliseconds. If waitTillFinish = false awaits this timeout before getting process id. If waitTillFinish = true awaits maximum of this timeout to allow process to finish. If process failed to finish before it, throws error.
     #[serde(default = "default_wait_timeout")]
     pub wait_timeout: f64,
+    /// Returns the exit code and what the program has printed. Waits for it like `waitTillFinish`, so `waitTimeout` has to be long enough. Other exit codes than 0 aren't an error then
+    #[serde(default)]
+    pub return_output: bool,
 }
 
 fn default_wait_timeout() -> f64 {

@@ -1,6 +1,6 @@
 use std::fs::{self, File};
 use std::path::{Component, Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use anyhow::{Context, Result, anyhow, ensure};
 use axum::extract::Multipart;
@@ -10,8 +10,10 @@ use serde_json::Value;
 use tokio::io::AsyncWriteExt;
 
 use crate::error::ApiError;
-use crate::file::dto::{UploadFileHeaders, UploadFilesQuery, UploadedFile};
-use crate::run::run;
+use crate::file::dto::{
+    DownloadFileQuery, FileInfo, ListFilesQuery, UploadFileHeaders, UploadFilesQuery, UploadedFile,
+};
+use crate::run::{Unlogged, run};
 
 const LONGEST_SKIP: Duration = Duration::from_secs(5);
 
@@ -19,6 +21,19 @@ const LONGEST_SKIP: Duration = Duration::from_secs(5);
 /// the answer.
 async fn skip(mut files: Multipart) {
     while let Ok(Some(_)) = files.next_field().await {}
+}
+
+pub enum Download {
+    File { file: tokio::fs::File, size: u64 },
+    Folder(Vec<FileInFolder>),
+}
+
+pub struct FileInFolder {
+    /// Inside of the folder, with `/`. Empty folders also have it at the end.
+    pub name: String,
+    /// `None` for an empty folder.
+    pub path: Option<PathBuf>,
+    pub size: u64,
 }
 
 #[derive(Clone)]
@@ -44,6 +59,33 @@ impl FileService {
             result
         })
         .await
+    }
+
+    pub async fn download_file(&self, query: DownloadFileQuery) -> Result<Download, ApiError> {
+        let work = async {
+            let path = self.full_path(&query.path)?;
+            let value = blocking(move || open(&path)).await.with_context(|| format!("{} failed", query.path))?;
+            let shown = match &value {
+                Download::File { size, .. } => format!("{size} bytes"),
+                Download::Folder(files) => {
+                    format!("{} files, {} bytes", files.len(), files.iter().map(|file| file.size).sum::<u64>())
+                }
+            };
+            Ok(Unlogged { value, shown })
+        };
+        Ok(run("downloadFile", (&query,), work).await?.value)
+    }
+
+    pub async fn list_files(&self, query: ListFilesQuery) -> Result<Vec<FileInfo>, ApiError> {
+        let work = async {
+            let path = match query.path.as_deref().filter(|path| !path.is_empty()) {
+                Some(path) => self.full_path(path)?,
+                None => self.downloads.clone().context("there is no Downloads folder, use a full path")?,
+            };
+            let value = blocking(move || list(&path)).await?;
+            Ok(Unlogged { shown: format!("{} files", value.len()), value })
+        };
+        Ok(run("listFiles", (&query,), work).await?.value)
     }
 
     async fn save_all(&self, files: &mut Multipart, overwrite: bool) -> Result<Vec<UploadedFile>> {
@@ -109,6 +151,62 @@ impl FileService {
         ensure!(!path.has_root(), WRONG);
         Ok(downloads.components().chain(parts).collect())
     }
+}
+
+fn open(path: &Path) -> Result<Download> {
+    if fs::metadata(path)?.is_dir() {
+        let mut files = Vec::new();
+        add_folder(path, "", &mut files)?;
+        return Ok(Download::Folder(files));
+    }
+    let file = File::open(path)?;
+    let size = file.metadata()?.len();
+    Ok(Download::File { file: tokio::fs::File::from_std(file), size })
+}
+
+/// Finds all problems before anything is sent, later there is no way to explain them.
+fn add_folder(folder: &Path, prefix: &str, files: &mut Vec<FileInFolder>) -> Result<()> {
+    let problem = |path: &Path| format!("can't read {}", path.display());
+    let entries = fs::read_dir(folder).and_then(Iterator::collect::<std::io::Result<Vec<_>>>);
+    let mut entries = entries.with_context(|| problem(folder))?;
+    entries.sort_by_key(fs::DirEntry::file_name);
+    if entries.is_empty() && !prefix.is_empty() {
+        files.push(FileInFolder { name: prefix.to_owned(), path: None, size: 0 });
+    }
+    for entry in entries {
+        let path = entry.path();
+        let name = entry.file_name();
+        let name = name.to_str().filter(|name| !name.contains(['\r', '\n']));
+        let name = format!("{prefix}{}", name.with_context(|| format!("{} has a wrong name", path.display()))?);
+        if fs::metadata(&path).with_context(|| problem(&path))?.is_dir() {
+            // it can lead back to a folder above and never end
+            ensure!(!entry.file_type()?.is_symlink(), "{} is a link to a folder", path.display());
+            add_folder(&path, &format!("{name}/"), files)?;
+        } else {
+            let size = File::open(&path).and_then(|file| file.metadata()).with_context(|| problem(&path))?.len();
+            files.push(FileInFolder { name, path: Some(path), size });
+        }
+    }
+    Ok(())
+}
+
+fn list(folder: &Path) -> Result<Vec<FileInfo>> {
+    let entries = fs::read_dir(folder).with_context(|| format!("can't read the folder {}", folder.display()))?;
+    let mut files = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        // of the target if it's a link, and of the link if the target is gone
+        let Ok(info) = fs::metadata(entry.path()).or_else(|_| entry.metadata()) else { continue };
+        let modified = info.modified().ok().and_then(|time| time.duration_since(UNIX_EPOCH).ok());
+        files.push(FileInfo {
+            name: entry.file_name().to_string_lossy().into_owned(),
+            is_folder: info.is_dir(),
+            size: if info.is_dir() { 0 } else { info.len() as i64 },
+            modified: modified.map_or(0, |time| time.as_millis() as i64),
+        });
+    }
+    files.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(files)
 }
 
 fn is_folder(name: &str) -> bool {
@@ -256,6 +354,97 @@ mod tests {
         assert_eq!((&answer[1]["path"], &answer[1]["size"]), (&saved(&slashes), &5_000_000.into()));
         // nothing unfinished
         assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 2);
+    }
+
+    async fn get(downloads: &Path, uri: &str) -> (u16, Option<String>, Vec<u8>) {
+        let router: Router<FileService> = routes().into();
+        let router = with_logs(router.with_state(FileService::new(Some(downloads.to_owned()))));
+        let response = router.oneshot(Request::get(uri).body(Body::empty()).unwrap()).await.unwrap();
+        let length = response.headers().get("content-length").map(|value| value.to_str().unwrap().to_owned());
+        let status = response.status().as_u16();
+        (status, length, to_bytes(response.into_body(), usize::MAX).await.unwrap().into())
+    }
+
+    #[tokio::test]
+    async fn files_are_downloaded() {
+        let temp = TempDir::new().unwrap();
+        let large: Vec<u8> = (0..3_000_000_u32).map(|i| (i % 251) as u8).collect();
+        std::fs::create_dir(temp.path().join("maps")).unwrap();
+        std::fs::write(temp.path().join("maps/big one.bin"), &large).unwrap();
+        std::fs::write(temp.path().join("empty"), "").unwrap();
+        let (status, length, data) = get(temp.path(), "/file?path=maps/big%20one.bin").await;
+        assert_eq!((status, length.as_deref()), (200, Some("3000000")));
+        assert!(data == large);
+        let full = path(&temp, "empty").replace('\\', "/");
+        assert_eq!(
+            get(Path::new("no downloads"), &format!("/file?path={full}")).await,
+            (200, Some("0".into()), vec![])
+        );
+        for (query, expected) in
+            [("?path=nothing", "nothing failed"), ("?path=../a", "wrong path"), ("", "missing field")]
+        {
+            let (status, _, body) = get(temp.path(), &format!("/file{query}")).await;
+            let body = String::from_utf8(body).unwrap();
+            assert!(status == 400 && body.contains(expected), "{query}: {body}");
+        }
+    }
+
+    #[tokio::test]
+    async fn folders_are_downloaded_with_all_files() {
+        let temp = TempDir::new().unwrap();
+        let maps = temp.path().join("maps");
+        let large = "x".repeat(600_000);
+        std::fs::create_dir_all(maps.join("big town/empty")).unwrap();
+        std::fs::write(maps.join("big town/ї.txt"), &large).unwrap();
+        std::fs::write(maps.join("a.txt"), "--1\r\n").unwrap();
+        std::fs::write(maps.join("z"), "").unwrap();
+        let mut expected =
+            vec![("a.txt", "--1\r\n"), ("big town/empty/", ""), ("big town/ї.txt", large.as_str()), ("z", "")];
+        if cfg!(unix) {
+            std::fs::write(maps.join("q\"1\".txt"), "q").unwrap();
+            expected.insert(3, ("q\"1\".txt", "q"));
+        }
+        let (status, _, body) = get(temp.path(), "/file?path=maps").await;
+        assert_eq!(status, 200);
+        let boundary = std::str::from_utf8(&body[2..34]).unwrap().to_owned();
+        let body = futures_util::stream::iter([Ok::<_, std::io::Error>(body)]);
+        let mut parts = multer::Multipart::new(body, boundary);
+        let mut files = Vec::new();
+        while let Some(part) = parts.next_field().await.unwrap() {
+            files.push((part.file_name().unwrap().to_owned(), part.text().await.unwrap()));
+        }
+        assert!(files.iter().map(|(name, data)| (name.as_str(), data.as_str())).eq(expected));
+        // nothing in it
+        std::fs::create_dir(temp.path().join("none")).unwrap();
+        let (status, _, body) = get(temp.path(), "/file?path=none").await;
+        assert!(status == 200 && body.ends_with(b"--\r\n") && body.len() == 38);
+    }
+
+    #[tokio::test]
+    async fn folders_are_listed() {
+        let temp = TempDir::new().unwrap();
+        std::fs::create_dir_all(temp.path().join("maps/town")).unwrap();
+        std::fs::write(temp.path().join("maps/a ї.txt"), "123").unwrap();
+        let list = async |uri: &str| {
+            let (status, _, body) = get(temp.path(), uri).await;
+            (status, serde_json::from_slice::<Value>(&body).unwrap())
+        };
+        let (status, files) = list("/file/list?path=maps").await;
+        assert_eq!((status, files.as_array().unwrap().len()), (200, 2), "{files}");
+        assert_eq!(
+            (&files[0]["name"], &files[0]["isFolder"], &files[0]["size"]),
+            (&"a ї.txt".into(), &false.into(), &3.into())
+        );
+        assert_eq!(
+            (&files[1]["name"], &files[1]["isFolder"], &files[1]["size"]),
+            (&"town".into(), &true.into(), &0.into())
+        );
+        let now = std::time::SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i64;
+        assert!((now - files[0]["modified"].as_i64().unwrap()).abs() < 60_000, "{files}");
+        // the Downloads folder itself
+        assert_eq!(list("/file/list").await.1[0]["name"], "maps");
+        let (status, error) = list("/file/list?path=nothing").await;
+        assert!(status == 400 && error["message"].as_str().unwrap().contains("can't read the folder"), "{error}");
     }
 
     #[tokio::test]

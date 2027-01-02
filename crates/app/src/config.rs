@@ -2,6 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
+use api::Switches;
 use clap::ValueEnum;
 use identity::Id;
 use serde::{Deserialize, Serialize};
@@ -34,6 +35,8 @@ pub struct Config {
     pub pairing: bool,
     pub one_time_password: bool,
     pub auto_accept: bool,
+    /// What PCs may use.
+    pub api: Switches,
 }
 
 impl Default for Config {
@@ -47,6 +50,7 @@ impl Default for Config {
             pairing: true,
             one_time_password: false,
             auto_accept: false,
+            api: Switches::default(),
         }
     }
 }
@@ -72,7 +76,7 @@ impl Config {
         if config.id.is_empty() {
             config.id = Id::random().to_string();
             // everything else stays as the user wrote it
-            let old: Map<String, Value> = serde_json::from_str(text.trim_start_matches('\u{feff}'))?;
+            let old = read(path)?;
             let mut new = Map::from_iter([("id".to_owned(), config.id.clone().into())]);
             new.extend(old.into_iter().filter(|(name, _)| name != "id"));
             write(path, &new)?;
@@ -81,9 +85,26 @@ impl Config {
         Ok(config)
     }
 
+    /// So that people see what they can turn off. Everything else stays as they wrote it.
+    pub fn add_switches(&self, path: &Path) -> Result<()> {
+        let mut file = read(path)?;
+        let all = serde_json::to_value(&self.api)?;
+        let missing = |(name, _): (&String, &Value)| file.get("api").is_none_or(|api| api.get(name).is_none());
+        if all.as_object().into_iter().flatten().any(missing) {
+            file.insert("api".to_owned(), all);
+            write(path, &file)?;
+        }
+        Ok(())
+    }
+
     pub fn id(&self) -> Result<Id> {
         self.id.parse()
     }
+}
+
+fn read(path: &Path) -> Result<Map<String, Value>> {
+    let text = fs::read_to_string(path)?;
+    Ok(serde_json::from_str(text.trim_start_matches('\u{feff}'))?)
 }
 
 /// Never leaves half of a file.
@@ -134,6 +155,36 @@ mod tests {
     }
 
     #[test]
+    fn missing_switches_are_added_and_turned_on() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.json");
+        let api = |config: &Config| {
+            config.add_switches(&path).unwrap();
+            read(&path).unwrap()["api"].clone()
+        };
+        let all = |files: bool| {
+            serde_json::json!({"keyboard": true, "mouse": true, "windows": true, "processes": true, "files": files,
+                "clipboard": true, "screenshots": true})
+        };
+        fs::write(&path, "{\"id\": \"K7QM-2XRD\", \"port\": 6000}").unwrap();
+        let config = Config::load_or_create(&path).unwrap();
+        assert_eq!((&config.api, api(&config)), (&Switches::default(), all(true)));
+        let names: Vec<_> = read(&path).unwrap().keys().cloned().collect();
+        assert_eq!(names, ["id", "port", "api"]);
+
+        fs::write(&path, "{\"id\": \"K7QM-2XRD\", \"api\": {\"files\": false}}").unwrap();
+        let config = Config::load_or_create(&path).unwrap();
+        assert!(!config.api.files && config.api.mouse);
+        assert_eq!(api(&config), all(false));
+
+        // nothing to add, so the file isn't touched
+        let text = format!("{{\"id\":\"K7QM-2XRD\",   \"api\":{}}}", all(false));
+        fs::write(&path, &text).unwrap();
+        Config::load_or_create(&path).unwrap().add_switches(&path).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    }
+
+    #[test]
     fn mistakes_are_errors() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("config.json");
@@ -142,6 +193,7 @@ mod tests {
             ("{\"autoAccept\": true}", "autoAccept needs oneTimePassword"),
             ("{\"id\": \"nope\"}", "isn't an ID"),
             ("{\"port\": 70000}", "70000"),
+            ("{\"api\": {\"file\": false}}", "unknown field `file`"),
             ("{", "EOF"),
         ] {
             fs::write(&path, text).unwrap();

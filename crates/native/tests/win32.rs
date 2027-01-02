@@ -4,7 +4,10 @@
 use std::ffi::c_void;
 use std::time::{Duration, Instant};
 
-use native::{Bounds, MousePosition, NativeModule, WindowAction, create, find_pid_by_name, kill_by_name, kill_by_pid};
+use native::{
+    Bounds, MousePosition, NativeModule, WindowAction, create, find_pid_by_name, kill_by_name, kill_by_pid,
+    program_text,
+};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -83,8 +86,46 @@ fn windows_can_be_changed() {
 }
 
 #[test]
+fn screens_and_windows_are_captured() {
+    let native = create().unwrap();
+    let main = native.get_monitor_info(native.get_main_monitor().unwrap()).unwrap();
+    assert!(main.is_primary);
+    let Bounds { x, y, width, height } = main.bounds;
+    let image = native.capture_screen(Bounds { x: x + 10, y: y + 20, width: width - 10, height: 30 }).unwrap();
+    assert_eq!((image.width, image.height, image.rgb.len()), (width as u32 - 10, 30, (width as usize - 10) * 30 * 3));
+    assert!(height > 50);
+
+    let window = TestWindow::new();
+    window.pump();
+    let image = native.capture_window(window.wid()).unwrap();
+    assert_eq!((image.width, image.height), (300, 200));
+    // the middle of an empty text field
+    assert_eq!(image.crop(Bounds { x: 150, y: 100, width: 1, height: 1 }).rgb, [255, 255, 255]);
+    native.set_window_state(window.wid(), WindowAction::Minimize).unwrap();
+    let error = native.capture_window(window.wid()).unwrap_err().to_string();
+    assert!(error.contains("minimized"), "{error}");
+}
+
+#[test]
+fn old_encodings_are_read() {
+    assert_eq!(program_text("Тест ї".as_bytes()), "Тест ї");
+    assert!(program_text(b"a\xffb").starts_with('a'));
+}
+
+#[test]
+#[ignore = "replaces what you have copied"]
+fn the_clipboard_keeps_text() {
+    let native = create().unwrap();
+    let before = native.get_clipboard().unwrap();
+    native.set_clipboard("Тест ї 😀\nline").unwrap();
+    assert_eq!(native.get_clipboard().unwrap(), "Тест ї 😀\nline");
+    native.set_clipboard(&before).unwrap();
+}
+
+#[test]
 fn unknown_ids_are_errors() {
     let native = create().unwrap();
+    assert!(native.capture_window(5).unwrap_err().to_string().contains("Window with current id not found"));
     let error = |result: anyhow::Result<()>| result.unwrap_err().to_string();
     assert_eq!(error(native.get_window_info(5).map(drop)), "Window with current id not found");
     assert_eq!(error(native.set_window_active(5)), "Window with current id not found");

@@ -1,18 +1,18 @@
 use anyhow::Result;
 use windows::Win32::Foundation::POINT;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
-    MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
-    MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT,
+    INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN,
+    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN,
+    MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
-    SYSTEM_METRICS_INDEX,
+    SYSTEM_METRICS_INDEX, WHEEL_DELTA,
 };
 
 use super::module::Win32;
 use super::{failed, send_input};
-use crate::{MouseButton, MouseNative, MousePosition};
+use crate::{MouseButton, MouseNative, MousePosition, ScrollDirection};
 
 /// Positions count from the leftmost and the topmost monitor, not from the primary one.
 impl MouseNative for Win32 {
@@ -43,6 +43,20 @@ impl MouseNative for Win32 {
             x: inside(point.x - metric(SM_XVIRTUALSCREEN), metric(SM_CXVIRTUALSCREEN)),
             y: inside(point.y - metric(SM_YVIRTUALSCREEN), metric(SM_CYVIRTUALSCREEN)),
         })
+    }
+
+    fn scroll(&self, direction: ScrollDirection, steps: u32) -> Result<()> {
+        let (flags, delta) = match direction {
+            ScrollDirection::Up => (MOUSEEVENTF_WHEEL, WHEEL_DELTA as i32),
+            ScrollDirection::Down => (MOUSEEVENTF_WHEEL, -(WHEEL_DELTA as i32)),
+            ScrollDirection::Right => (MOUSEEVENTF_HWHEEL, WHEEL_DELTA as i32),
+            ScrollDirection::Left => (MOUSEEVENTF_HWHEEL, -(WHEEL_DELTA as i32)),
+        };
+        // a negative number is sent in the same 32 bits
+        let mi = MOUSEINPUT { mouseData: delta as u32, dwFlags: flags, ..Default::default() };
+        let step = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } };
+        send_input(&vec![step; steps as usize]);
+        Ok(())
     }
 }
 

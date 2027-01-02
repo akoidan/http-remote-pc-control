@@ -105,3 +105,42 @@ pub struct MouseClickRequest {
     #[serde(default)]
     pub button: MouseButton,
 }
+
+/// Where the page goes. Not every program can scroll to the left and right
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "UPPERCASE")]
+#[schemars(inline)]
+pub enum ScrollDirection {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+impl From<ScrollDirection> for native::ScrollDirection {
+    fn from(direction: ScrollDirection) -> Self {
+        match direction {
+            ScrollDirection::Up => Self::Up,
+            ScrollDirection::Down => Self::Down,
+            ScrollDirection::Left => Self::Left,
+            ScrollDirection::Right => Self::Right,
+        }
+    }
+}
+
+/// Request to turn the mouse wheel
+#[derive(Debug, Deserialize, Serialize, Validate, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "MouseScrollRequestDto")]
+pub struct MouseScrollRequest {
+    #[garde(skip)]
+    pub direction: ScrollDirection,
+    /// Notches of the wheel, usually 3 lines each
+    #[garde(range(min = 1, max = 100))]
+    #[serde(default = "default_steps")]
+    pub steps: u32,
+}
+
+fn default_steps() -> u32 {
+    1
+}

@@ -1,5 +1,8 @@
 use anyhow::Result;
 
+use crate::clipboard;
+use crate::image::Image;
+
 /// Window ids, process ids and monitor ids are `i64`, as they come from the API.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bounds {
@@ -20,6 +23,14 @@ pub enum MouseButton {
     Left,
     Right,
     Middle,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ScrollDirection {
+    Up,
+    Down,
+    Left,
+    Right,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -91,6 +102,8 @@ pub trait MouseNative {
     fn set_mouse_button_to_state(&self, button: MouseButton, down: bool) -> Result<()>;
     fn set_mouse_position(&self, position: MousePosition) -> Result<()>;
     fn get_mouse_position(&self) -> Result<MousePosition>;
+    /// Turns the wheel. One step is one notch of it.
+    fn scroll(&self, direction: ScrollDirection, steps: u32) -> Result<()>;
 }
 
 pub trait WindowNative {
@@ -108,15 +121,41 @@ pub trait WindowNative {
 pub trait MonitorNative {
     fn get_monitors(&self) -> Result<Vec<i64>>;
     fn get_monitor_info(&self, mid: i64) -> Result<MonitorInfo>;
+    fn get_main_monitor(&self) -> Result<i64>;
+}
+
+pub trait ScreenNative {
+    /// One pixel of the image is one pixel of the mouse position. `area` is inside of a monitor.
+    fn capture_screen(&self, area: Bounds) -> Result<Image>;
+    /// As big as the bounds of the window.
+    fn capture_window(&self, wid: i64) -> Result<Image>;
+}
+
+/// The same library works everywhere.
+pub trait ClipboardNative {
+    /// Empty if there's no text.
+    fn get_clipboard(&self) -> Result<String> {
+        clipboard::get()
+    }
+
+    fn set_clipboard(&self, text: &str) -> Result<()> {
+        clipboard::set(text)
+    }
 }
 
 pub trait ProcessNative {
     fn get_process_info(&self, pid: i64) -> Result<ProcessInfo>;
 }
 
-pub trait NativeModule: KeyboardNative + MouseNative + WindowNative + MonitorNative + ProcessNative {}
+pub trait NativeModule:
+    KeyboardNative + MouseNative + WindowNative + MonitorNative + ProcessNative + ScreenNative + ClipboardNative
+{
+}
 
-impl<T: KeyboardNative + MouseNative + WindowNative + MonitorNative + ProcessNative> NativeModule for T {}
+impl<T> NativeModule for T where
+    T: KeyboardNative + MouseNative + WindowNative + MonitorNative + ProcessNative + ScreenNative + ClipboardNative
+{
+}
 
 /// This operating system can't do it.
 #[derive(Debug)]

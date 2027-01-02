@@ -11,8 +11,10 @@ use tracing::{debug, error};
 
 use crate::error::ApiError;
 
-/// For everything except files. Same as in the old app.
-const MAX_BODY: usize = 100 * 1024;
+/// For everything except files. Enough for long texts in the clipboard.
+const MAX_BODY: usize = 2 * 1024 * 1024;
+/// Characters of a body.
+const LONGEST_LOG: usize = 2000;
 
 tokio::task_local! {
     pub(crate) static REQUEST_ID: Arc<str>;
@@ -48,16 +50,22 @@ async fn handle(request: Request, next: Next) -> Response {
         let Ok(body) = to_bytes(body, MAX_BODY).await else {
             return ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "request entity too large").into_response();
         };
-        let body_text = text(&body).into_owned();
+        let body_text = shown(parts.uri.path(), &body);
         (Body::from(body), body_text)
     };
     let call = async move {
         let name = format!("{} {}", parts.method, parts.uri);
         debug!("<<== {name} {body_text}");
         parts.uri = without_last_slash(parts.uri);
+        let path = parts.uri.path().to_owned();
         let (parts, body) = next.run(Request::from_parts(parts, body)).await.into_parts();
+        // files and images are sent while they are read
+        if !is_text(&parts.headers) {
+            debug!("==>> {name}: <file>");
+            return Response::from_parts(parts, body);
+        }
         let body = to_bytes(body, usize::MAX).await.unwrap_or_default();
-        debug!("==>> {name}: {}", text(&body));
+        debug!("==>> {name}: {}", shown(&path, &body));
         Response::from_parts(parts, Body::from(body))
     };
     // In its own task: it has to finish even if the client is gone, otherwise a held key would stay pressed.
@@ -75,8 +83,22 @@ fn is_multipart(headers: &HeaderMap) -> bool {
     content_type.trim_start().to_ascii_lowercase().starts_with("multipart/form-data")
 }
 
-fn text(body: &Bytes) -> std::borrow::Cow<'_, str> {
-    String::from_utf8_lossy(body)
+/// Answers without a body don't have a type.
+fn is_text(headers: &HeaderMap) -> bool {
+    let Some(content_type) = headers.get(CONTENT_TYPE) else { return true };
+    [&b"application/json"[..], b"text/"].iter().any(|text| content_type.as_bytes().starts_with(text))
+}
+
+/// For the log. People copy their passwords, so the clipboard isn't shown.
+fn shown(path: &str, body: &Bytes) -> String {
+    if path.starts_with("/clipboard") {
+        return format!("<{} bytes>", body.len());
+    }
+    let text = String::from_utf8_lossy(body);
+    match text.char_indices().nth(LONGEST_LOG) {
+        Some((end, _)) => format!("{}... <{} bytes>", &text[..end], body.len()),
+        None => text.into_owned(),
+    }
 }
 
 fn random_id() -> Arc<str> {

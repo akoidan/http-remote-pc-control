@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use native::{Bounds, MouseButton, MousePosition, NativeModule, WindowAction, create};
+use native::{Bounds, MouseButton, MousePosition, NativeModule, ScrollDirection, WindowAction, create};
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{
@@ -137,8 +137,24 @@ fn everything_works_in_a_window() {
         native.set_mouse_button_to_state(button, false).unwrap();
     }
     assert_eq!(window.pressed_buttons(), [1, 2, 3]);
+    native.scroll(ScrollDirection::Down, 2).unwrap();
+    for direction in [ScrollDirection::Up, ScrollDirection::Left, ScrollDirection::Right] {
+        native.scroll(direction, 1).unwrap();
+    }
+    assert_eq!(window.pressed_buttons(), [5, 5, 4, 6, 7]);
+
+    // the window is white
+    let image = native.capture_window(window.wid()).unwrap();
+    assert_eq!((image.width, image.height), (inside.width as u32, inside.height as u32));
+    assert!(image.rgb.iter().all(|&color| color == 255));
+    let image = native.capture_screen(Bounds { x: inside.x + 1, y: inside.y + 1, width: 20, height: 10 }).unwrap();
+    assert_eq!(image.rgb, [255; 600]);
+
+    native.set_clipboard("Тест ї 😀").unwrap();
+    assert_eq!(native.get_clipboard().unwrap(), "Тест ї 😀");
 
     native.set_window_state(window.wid(), WindowAction::Hide).unwrap();
+    assert!(native.capture_window(window.wid()).unwrap_err().to_string().contains("minimized or hidden"));
     native.set_window_state(window.wid(), WindowAction::Show).unwrap();
 }
 
@@ -152,6 +168,7 @@ fn unknown_ids_are_errors() {
     assert_eq!(error(native.get_process_info(-1).map(drop)), "Invalid pid");
     assert_eq!(error(native.get_monitors().map(drop)), "Unsupported method getMonitors on platform linux");
     assert!(native.get_monitor_info(1).unwrap().bounds.width > 0);
+    assert!(native.capture_window(5).is_err());
     let layout = native.set_keyboard_layout("nope").unwrap_err().to_string();
     assert!(layout.starts_with("Layout 'nope' not found. Available layouts: "), "{layout}");
 }

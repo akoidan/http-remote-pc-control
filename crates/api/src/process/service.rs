@@ -6,7 +6,7 @@ use tracing::{debug, info};
 
 use crate::error::ApiError;
 use crate::process::dto::{CreateProcessResponse, LaunchExeRequest, ProcessResponse};
-use crate::run::run;
+use crate::run::{Unlogged, run};
 use crate::{ExecuteService, NativeThread};
 
 #[derive(Clone)]
@@ -21,10 +21,13 @@ impl ProcessService {
     }
 
     pub async fn create_process(&self, data: LaunchExeRequest) -> Result<CreateProcessResponse, ApiError> {
-        run("createProcess", (&data,), async {
-            Ok(CreateProcessResponse { pid: self.execute.launch_exe(data.clone()).await? })
-        })
-        .await
+        let work = async {
+            let value = self.execute.launch_exe(data.clone()).await?;
+            // the output can be long and private
+            let code = value.exit_code.map(|code| format!(", exit code {code}")).unwrap_or_default();
+            Ok(Unlogged { shown: format!("pid {}{code}", value.pid), value })
+        };
+        Ok(run("createProcess", (&data,), work).await?.value)
     }
 
     pub async fn get_process_info(&self, pid: i64) -> Result<ProcessResponse, ApiError> {

@@ -17,6 +17,15 @@ pub fn detach(command: &mut Command) {
     }
 }
 
+/// For a program whose output is read. There are no consoles to hide.
+pub fn hide_console(command: &mut Command) {
+    detach(command);
+}
+
+pub fn program_text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
 /// `name` is a regular expression for the whole command line, like in `pgrep -f`. Sorted by id.
 pub fn find_pid_by_name(name: &str) -> Result<Vec<i64>> {
     find(name, command_line)

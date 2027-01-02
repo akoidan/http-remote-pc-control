@@ -3,7 +3,9 @@
 use std::pin::Pin;
 use std::sync::Arc;
 
-use api::{ConnectService, Decision, ExecuteService, NativeThread, PairingSettings, PairingUi, Peer, Question};
+use api::{
+    ConnectService, Decision, ExecuteService, NativeThread, PairingSettings, PairingUi, Peer, Question, Switches,
+};
 use axum::{Extension, Router};
 use identity::{Id, KeyFolder, PrivateKey};
 
@@ -17,7 +19,7 @@ impl PairingUi for NoUi {
     }
 }
 
-pub fn router(native: NativeThread, execute: Arc<dyn ExecuteService>) -> Router {
+pub fn router(native: NativeThread, execute: Arc<dyn ExecuteService>, switches: &Switches) -> Router {
     let key = PrivateKey::from_seed([1; 32]).public_key().unwrap();
     let dir = tempfile::tempdir().unwrap();
     let allowed = Arc::new(KeyFolder::new(dir.path().join("allowed")));
@@ -27,5 +29,5 @@ pub fn router(native: NativeThread, execute: Arc<dyn ExecuteService>) -> Router 
     let settings = PairingSettings { enabled: false, one_time_password: false, auto_accept: false };
     let connect = ConnectService::new(settings, Id::random(), key.clone(), allowed, Arc::new(NoUi));
     let peer = Peer { key: Some(key.clone()), own_key: key, only_pairing: false, address: None };
-    api::router(native, execute, || 0.5, connect).layer(Extension(peer))
+    api::router(native, execute, || 0.5, connect, switches).layer(Extension(peer))
 }

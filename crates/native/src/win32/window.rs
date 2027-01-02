@@ -122,7 +122,7 @@ impl WindowNative for Win32 {
     }
 }
 
-fn find_window(wid: i64) -> Result<HWND> {
+pub fn find_window(wid: i64) -> Result<HWND> {
     let window = HWND(wid as *mut c_void);
     ensure!(unsafe { IsWindow(Some(window)) }.as_bool(), "Invalid window handle");
     Ok(window)

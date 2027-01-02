@@ -156,6 +156,16 @@ Click mouse on the current position
 |---|---|---|---|
 | `button` | `LEFT`, `RIGHT`, `MIDDLE` | `"LEFT"` | Mouse button |
 
+### POST /mouse/scroll
+Turns the mouse wheel on the current position
+
+**Body:**
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `direction` | `UP`, `DOWN`, `LEFT`, `RIGHT` | required | Where the page goes. Not every program can scroll to the left and right |
+| `steps` | integer, 1..100 | `1` | Notches of the wheel, usually 3 lines each |
+
 ## Window
 
 ### GET /window/by-wid/{wid}
@@ -257,6 +267,42 @@ Get monitor info
 | `scale` | number | required | Monitor scale factor |
 | `isPrimary` | boolean | required | True if this is the primary display |
 
+## Screen
+
+### GET /screenshot
+Image of a monitor or a window. One pixel is one pixel of a mouse position, also on Retina displays. On Linux a window is captured with everything that covers it, on other systems without
+
+| Parameter | Type | Description |
+|---|---|---|
+| `mid` | number | Id of a monitor. Without it and `wid` it's the main one |
+| `wid` | number | Id of a window, instead of a monitor |
+| `x` | integer, at least 0 | Left side of the area, counted from the left side of the monitor or window. Default 0 |
+| `y` | integer, at least 0 | Top of the area, counted from the top of the monitor or window. Default 0 |
+| `width` | integer, at least 1 | Width of the area. By default everything to the right side |
+| `height` | integer, at least 1 | Height of the area. By default everything to the bottom |
+
+**Answer:** `image/png`
+
+## Clipboard
+
+### GET /clipboard
+Returns the copied text
+
+**Answer:**
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `text` | string | required | Empty if nothing is copied, or if it isn't a text |
+
+### PUT /clipboard
+Copies a text, up to 2 MB
+
+**Body:**
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `text` | string | required | Empty if nothing is copied, or if it isn't a text |
+
 ## Process
 
 ### GET /process/{pid}
@@ -313,12 +359,15 @@ Launches an application
 | `arguments` | list of string | `[]` | Command line arguments |
 | `waitTillFinish` | boolean | `false` | If set to true, after this timeout if process not finished error will be thrown. |
 | `waitTimeout` | number | `300` | Blocks current request execution for this time in miliseconds. If waitTillFinish = false awaits this timeout before getting process id. If waitTillFinish = true awaits maximum of this timeout to allow process to finish. If process failed to finish before it, throws error. |
+| `returnOutput` | boolean | `false` | Returns the exit code and what the program has printed. Waits for it like `waitTillFinish`, so `waitTimeout` has to be long enough. Other exit codes than 0 aren't an error then |
 
 **Answer:**
 
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `pid` | number | required | Process ID |
+| `exitCode` | integer |  | Only with `returnOutput`. Missing if the program was killed by a signal |
+| `output` | string |  | What the program has printed, normal text and errors. Only with `returnOutput`, and not more than 1 MB |
 
 ### DELETE /process
 Kill process by name
@@ -328,6 +377,15 @@ Kill process by name
 | `name` | string, `^[a-zA-Z0-9._ -]+$` | Process name. Allows only specific symbols due to security reasons |
 
 ## File
+
+### GET /file
+Returns the content of a file. A folder is returned as multipart/form-data with all files in it, and also in its subfolders. Each part has a name like town/a.txt, for an empty folder it ends with /
+
+| Parameter | Type | Description |
+|---|---|---|
+| `path` | string | File or folder. Full path on this PC, e.g. C:/games/a.txt or /home/me/a.txt. Any other path, e.g. maps/a.txt, is inside of the Downloads folder |
+
+**Answer:** `application/octet-stream` or `multipart/form-data`
 
 ### POST /file
 Saves files on this PC. If one fails, the ones before it are kept
@@ -355,6 +413,22 @@ Saves files on this PC. If one fails, the ones before it are kept
 |---|---|---|---|
 | `path` | string | required | Full path on this PC |
 | `size` | number | required | Size in bytes |
+
+### GET /file/list
+Files and folders in a folder, sorted by name
+
+| Parameter | Type | Description |
+|---|---|---|
+| `path` | string | Folder on this PC, with the same rules as for a file. Without it it's the Downloads folder |
+
+**Answer:** list of
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `name` | string | required |  |
+| `isFolder` | boolean | required |  |
+| `size` | number | required | Size in bytes, 0 for a folder |
+| `modified` | number | required | Time of the last change, in milliseconds since 1970-01-01 |
 
 ## Keys
 `a` `b` `c` `d` `e` `f` `g` `h` `i` `j` `k` `l` `m` `n` `o` `p` `q` `r` `s` `t` `u` `v` `w` `x` `y` `z` `0` `1` `2` `3` `4` `5` `6` `7` `8` `9` `f1` `f2` `f3` `f4` `f5` `f6` `f7` `f8` `f9` `f10` `f11` `f12` `f13` `f14` `f15` `f16` `f17` `f18` `f19` `f20` `f21` `f22` `f23` `f24` `backspace` `delete` `return` `enter` `tab` `escape` `space` `insert` `print_screen` `home` `end` `page_up` `page_down` `up` `down` `left` `right` `caps_lock` `num_lock` `scroll_lock` `add` `subtract` `multiply` `divide` `clear` `numpad_0` `numpad_1` `numpad_2` `numpad_3` `numpad_4` `numpad_5` `numpad_6` `numpad_7` `numpad_8` `numpad_9` `numpad_decimal` `,` `.` `/` `;` `'` `[` `]` `\` `-` `=` `` ` `` `audio_mute` `audio_vol_down` `audio_vol_up` `audio_play` `audio_stop` `audio_pause` `audio_prev` `audio_next` `audio_rewind` `audio_forward` `audio_repeat` `audio_random` `lights_mon_up` `lights_mon_down` `lights_kbd_toggle` `lights_kbd_up` `lights_kbd_down` `menu` `pause` `control` `right_control` `alt` `right_alt` `shift` `right_shift` `meta` `right_meta` `win` `right_win` `cmd` `right_cmd` `fn`

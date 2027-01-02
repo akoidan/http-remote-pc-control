@@ -21,6 +21,10 @@ impl MonitorNative for Mac {
         let (work_area, scale) = work_area(bounds).unwrap_or((bounds, 1.0));
         Ok(MonitorInfo { bounds, work_area, scale, is_primary: display == CGMainDisplayID() })
     }
+
+    fn get_main_monitor(&self) -> Result<i64> {
+        Ok(CGMainDisplayID().into())
+    }
 }
 
 fn displays() -> Result<Vec<u32>> {

@@ -10,7 +10,9 @@ use identity::{Id, KeyFolder, PrivateKey, PublicKey, Role, Spake};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use crate::{ConnectService, Decision, NativeThread, OsExecuteService, PairingSettings, PairingUi, Peer, Question};
+use crate::{
+    ConnectService, Decision, NativeThread, OsExecuteService, PairingSettings, PairingUi, Peer, Question, Switches,
+};
 
 fn key(seed: u8) -> PublicKey {
     PrivateKey::from_seed([seed; 32]).public_key().unwrap()
@@ -60,7 +62,8 @@ impl Pc {
         let settings = PairingSettings { enabled: true, one_time_password, auto_accept };
         let id: Id = "K7QM-2XRD".parse().unwrap();
         let connect = ConnectService::new(settings, id, key(PERMANENT), allowed.clone(), ui.clone());
-        let router = crate::router(NativeThread::stopped(), Arc::new(OsExecuteService), || 0.5, connect);
+        let router =
+            crate::router(NativeThread::stopped(), Arc::new(OsExecuteService), || 0.5, connect, &Switches::default());
         Self { router, ui, allowed, _dir: dir }
     }
 

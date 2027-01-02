@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 
 use crate::Services;
 use crate::error::ApiError;
-use crate::mouse::dto::{MouseClickRequest, MouseMoveHumanRequest, MousePositionRR};
+use crate::mouse::dto::{MouseClickRequest, MouseMoveHumanRequest, MousePositionRR, MouseScrollRequest};
 use crate::mouse::service::MouseService;
 use crate::valid::Valid;
 
@@ -48,6 +48,12 @@ pub fn routes() -> ApiRouter<Services> {
                 o.id("MouseController_click").tag("Mouse").summary("Click mouse on the current position")
             }),
         )
+        .api_route(
+            "/mouse/scroll",
+            post_with(scroll, |o| {
+                o.id("MouseController_scroll").tag("Mouse").summary("Turns the mouse wheel on the current position")
+            }),
+        )
 }
 
 async fn get_position(State(mouse): State<MouseService>) -> Result<Json<MousePositionRR>, ApiError> {
@@ -83,5 +89,13 @@ async fn click(
     Valid(event): Valid<MouseClickRequest>,
 ) -> Result<StatusCode, ApiError> {
     mouse.click(event).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn scroll(
+    State(mouse): State<MouseService>,
+    Valid(body): Valid<MouseScrollRequest>,
+) -> Result<StatusCode, ApiError> {
+    mouse.scroll(body).await?;
     Ok(StatusCode::NO_CONTENT)
 }

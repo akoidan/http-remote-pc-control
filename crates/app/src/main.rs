@@ -79,6 +79,19 @@ fn create_client(name: &str, config: &Config, dir: &Path) -> Result<()> {
     Ok(())
 }
 
+fn log_switches(config: &Config, dir: &Path) -> Result<()> {
+    if let Err(e) = config.add_switches(&dir.join("config.json")) {
+        warn!("Unable to add the missing settings to config.json: {e:#}");
+    }
+    let switches = serde_json::to_value(&config.api)?;
+    let off = switches.as_object().into_iter().flatten().filter(|(_, on)| **on == false);
+    let off: Vec<_> = off.map(|(name, _)| name.as_str()).collect();
+    if !off.is_empty() {
+        info!("Turned off in config.json: {}", off.join(", "));
+    }
+    Ok(())
+}
+
 async fn run(config: &Config, dir: &Path) -> Result<()> {
     info!("Booting http-remote-pc-control {}", env!("CARGO_PKG_VERSION"));
     native::prepare_process();
@@ -102,7 +115,8 @@ async fn run(config: &Config, dir: &Path) -> Result<()> {
     let connect =
         ConnectService::new(settings, id.clone(), key.clone(), allowed.clone(), Arc::new(Terminal::default()));
     let native = NativeThread::start(native::create)?;
-    let router = api::router(native, Arc::new(OsExecuteService), rand::random, connect.clone());
+    let router = api::router(native, Arc::new(OsExecuteService), rand::random, connect.clone(), &config.api);
+    log_switches(config, dir)?;
     let listener = server::listen(config.port)?;
     info!("Listening port {}", listener.local_addr()?.port());
     if dir.join("certs").exists() && allowed.is_empty()? {

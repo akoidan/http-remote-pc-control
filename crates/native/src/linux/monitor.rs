@@ -15,4 +15,8 @@ impl MonitorNative for Linux {
             Bounds { x: 0, y: 0, width: screen.width_in_pixels.into(), height: screen.height_in_pixels.into() };
         Ok(MonitorInfo { bounds, work_area: bounds, scale: 1.0, is_primary: true })
     }
+
+    fn get_main_monitor(&self) -> Result<i64> {
+        Ok(0)
+    }
 }

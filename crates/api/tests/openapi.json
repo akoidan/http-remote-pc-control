@@ -795,6 +795,52 @@
             }
           }
         }
+      },
+      "get": {
+        "tags": [
+          "File"
+        ],
+        "summary": "Returns the content of a file. A folder is returned as multipart/form-data with all files in it, and also in its subfolders. Each part has a name like town/a.txt, for an empty folder it ends with /",
+        "operationId": "FileController_downloadFile",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "description": "File or folder. Full path on this PC, e.g. C:/games/a.txt or /home/me/a.txt. Any other path, e.g. maps/a.txt, is inside of the Downloads folder",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "in": "header",
+            "description": "Unique request identifier for tracking",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "multipart/form-data": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/connect": {
@@ -921,6 +967,234 @@
             }
           }
         ]
+      }
+    },
+    "/mouse/scroll": {
+      "post": {
+        "tags": [
+          "Mouse"
+        ],
+        "summary": "Turns the mouse wheel on the current position",
+        "operationId": "MouseController_scroll",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MouseScrollRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "parameters": [
+          {
+            "name": "x-request-id",
+            "in": "header",
+            "description": "Unique request identifier for tracking",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/screenshot": {
+      "get": {
+        "tags": [
+          "Screen"
+        ],
+        "summary": "Image of a monitor or a window. One pixel is one pixel of a mouse position, also on Retina displays. On Linux a window is captured with everything that covers it, on other systems without",
+        "operationId": "ScreenController_takeScreenshot",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mid",
+            "description": "Id of a monitor. Without it and `wid` it's the main one",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "wid",
+            "description": "Id of a window, instead of a monitor",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "x",
+            "description": "Left side of the area, counted from the left side of the monitor or window. Default 0",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "y",
+            "description": "Top of the area, counted from the top of the monitor or window. Default 0",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "width",
+            "description": "Width of the area. By default everything to the right side",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "height",
+            "description": "Height of the area. By default everything to the bottom",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "in": "header",
+            "description": "Unique request identifier for tracking",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clipboard": {
+      "get": {
+        "tags": [
+          "Clipboard"
+        ],
+        "summary": "Returns the copied text",
+        "operationId": "ClipboardController_getClipboard",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClipboardTextDto"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "x-request-id",
+            "in": "header",
+            "description": "Unique request identifier for tracking",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Clipboard"
+        ],
+        "summary": "Copies a text, up to 2 MB",
+        "operationId": "ClipboardController_setClipboard",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClipboardTextDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "parameters": [
+          {
+            "name": "x-request-id",
+            "in": "header",
+            "description": "Unique request identifier for tracking",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/file/list": {
+      "get": {
+        "tags": [
+          "File"
+        ],
+        "summary": "Files and folders in a folder, sorted by name",
+        "operationId": "FileController_listFiles",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "description": "Folder on this PC, with the same rules as for a file. Without it it's the Downloads folder",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "in": "header",
+            "description": "Unique request identifier for tracking",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FileInfoDto"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -1899,6 +2173,11 @@
             "default": 300,
             "type": "number",
             "description": "Blocks current request execution for this time in miliseconds. If waitTillFinish = false awaits this timeout before getting process id. If waitTillFinish = true awaits maximum of this timeout to allow process to finish. If process failed to finish before it, throws error."
+          },
+          "returnOutput": {
+            "description": "Returns the exit code and what the program has printed. Waits for it like `waitTillFinish`, so `waitTimeout` has to be long enough. Other exit codes than 0 aren't an error then",
+            "type": "boolean",
+            "default": false
           }
         },
         "required": [
@@ -1911,6 +2190,14 @@
           "pid": {
             "type": "number",
             "description": "Process ID"
+          },
+          "exitCode": {
+            "description": "Only with `returnOutput`. Missing if the program was killed by a signal",
+            "type": "integer"
+          },
+          "output": {
+            "description": "What the program has printed, normal text and errors. Only with `returnOutput`, and not more than 1 MB",
+            "type": "string"
           }
         },
         "required": [
@@ -2027,6 +2314,72 @@
         "required": [
           "id",
           "publicKey"
+        ]
+      },
+      "MouseScrollRequestDto": {
+        "description": "Request to turn the mouse wheel",
+        "type": "object",
+        "properties": {
+          "direction": {
+            "description": "Where the page goes. Not every program can scroll to the left and right",
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN",
+              "LEFT",
+              "RIGHT"
+            ]
+          },
+          "steps": {
+            "description": "Notches of the wheel, usually 3 lines each",
+            "type": "integer",
+            "default": 1,
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "direction"
+        ]
+      },
+      "ClipboardTextDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "description": "Empty if nothing is copied, or if it isn't a text",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ]
+      },
+      "FileInfoDto": {
+        "description": "File or folder",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "isFolder": {
+            "type": "boolean"
+          },
+          "size": {
+            "description": "Size in bytes, 0 for a folder",
+            "type": "number"
+          },
+          "modified": {
+            "description": "Time of the last change, in milliseconds since 1970-01-01",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "isFolder",
+          "size",
+          "modified"
         ]
       }
     }

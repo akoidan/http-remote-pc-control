@@ -3,12 +3,15 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use objc2_core_foundation::CGPoint;
-use objc2_core_graphics::{CGEvent, CGEventField, CGEventFlags, CGEventType, CGMouseButton};
+use objc2_core_graphics::{CGEvent, CGEventField, CGEventFlags, CGEventType, CGMouseButton, CGScrollEventUnit};
 
 use super::keyboard::post;
 use super::module::Mac;
 use super::monitor::display_bounds;
-use crate::{Bounds, MouseButton, MouseNative, MousePosition};
+use crate::{Bounds, MouseButton, MouseNative, MousePosition, ScrollDirection};
+
+/// As many as on Windows.
+const LINES_PER_STEP: i32 = 3;
 
 /// The default of macOS.
 const DOUBLE_CLICK: Duration = Duration::from_millis(500);
@@ -66,6 +69,23 @@ impl MouseNative for Mac {
         let event = CGEvent::new(None).context("Unable to get the mouse position")?;
         let CGPoint { x, y } = CGEvent::location(Some(&event));
         Ok(MousePosition { x: x.floor() as i32, y: y.floor() as i32 })
+    }
+
+    fn scroll(&self, direction: ScrollDirection, steps: u32) -> Result<()> {
+        let (vertical, horizontal) = match direction {
+            ScrollDirection::Up => (LINES_PER_STEP, 0),
+            ScrollDirection::Down => (-LINES_PER_STEP, 0),
+            ScrollDirection::Left => (0, LINES_PER_STEP),
+            ScrollDirection::Right => (0, -LINES_PER_STEP),
+        };
+        for _ in 0..steps {
+            let lines = CGScrollEventUnit::Line;
+            let event = CGEvent::new_scroll_wheel_event2(Some(&self.source), lines, 2, vertical, horizontal, 0);
+            let event = event.context("Unable to create a scroll event")?;
+            CGEvent::set_flags(Some(&event), CGEventFlags::from_bits_retain(self.held_modifiers.get()));
+            post(&event);
+        }
+        Ok(())
     }
 }
 

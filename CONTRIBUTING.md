@@ -88,12 +88,16 @@ sequenceDiagram
 
 The relay is one of iroh's public servers. It only forwards encrypted data, so it can't read or change commands. Without internet, or with `"iroh": false`, only addresses work.
 
-Every endpoint except `/connect` needs a paired key. New ones go to `protected_routes` in `crates/api/src/lib.rs`, a test checks all of them.
+Every endpoint except `/connect` needs a paired key. New ones go to `protected_routes` in `crates/api/src/lib.rs`, with one of the switches from `switches.rs`. Tests check all of them.
 
 ## Changing the API
 1. Request types are structs in `crates/api/src`. Validation, `openapi.json` and `docs/API.md` all come from them.
 2. Run `cargo run -p api --example docs` and commit `docs/API.md`.
 3. If the change is on purpose, update `crates/api/tests/openapi.json` too. A test compares the API with it.
+
+# TODO
+- **Power:** lock, sleep, restart and shut down this PC. Waking it up (Wake-on-LAN) only works from the same network, so another PC there that is on has to send the packet.
+- **Rights per client:** `api` in `config.json` is the same for everybody. Let some clients only watch, or only read files and the clipboard. Keyboard, mouse, uploads and programs can't be limited one by one, each of them is enough to get full access.
 
 # Bugs
 

@@ -49,8 +49,13 @@ fn markdown(api: &Value) -> String {
                     }
                 }
             }
-            if let Some(answer) = operation["responses"].get("default") {
-                schema(&mut out, api, "Answer", &answer["content"]["application/json"]["schema"]);
+            let answers = ["default", "200", "201"].iter().filter_map(|status| operation["responses"].get(status));
+            let answers: Vec<_> = answers.flat_map(|answer| fields(&answer["content"])).collect();
+            if let Some((_, content)) = answers.iter().find(|(media, _)| *media == "application/json") {
+                schema(&mut out, api, "Answer", &content["schema"]);
+            } else if !answers.is_empty() {
+                let types: Vec<_> = answers.iter().map(|(media, _)| format!("`{media}`")).collect();
+                let _ = write!(out, "\n**Answer:** {}\n", types.join(" or "));
             }
         }
     }

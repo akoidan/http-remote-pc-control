@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Result, bail, ensure};
-use api::{ExecuteService, LaunchExeRequest, NativeThread};
+use api::{CreateProcessResponse, ExecuteService, LaunchExeRequest, NativeThread, Switches};
 use axum::body::{Body, to_bytes};
 use axum::http::Request;
 use native::*;
@@ -64,6 +64,10 @@ impl MouseNative for Fake {
     fn get_mouse_position(&self) -> Result<MousePosition> {
         self.call(json!(["getMousePosition"]))?;
         Ok(MousePosition { x: 100, y: 200 })
+    }
+
+    fn scroll(&self, direction: ScrollDirection, steps: u32) -> Result<()> {
+        self.call(json!(["scroll", format!("{direction:?}"), steps]))
     }
 }
 
@@ -124,6 +128,39 @@ impl MonitorNative for Fake {
         let work_area = Bounds { height: 560, ..BOUNDS };
         Ok(MonitorInfo { bounds: BOUNDS, work_area, scale: 1.25, is_primary: true })
     }
+
+    fn get_main_monitor(&self) -> Result<i64> {
+        Ok(65539)
+    }
+}
+
+/// The color of a pixel is its position.
+fn image(width: i32, height: i32) -> Image {
+    let rgb = (0..height).flat_map(|y| (0..width).flat_map(move |x| [x as u8, y as u8, 9])).collect();
+    Image { width: width as u32, height: height as u32, rgb }
+}
+
+impl ScreenNative for Fake {
+    fn capture_screen(&self, area: Bounds) -> Result<Image> {
+        self.call(json!(["captureScreen", area.x, area.y, area.width, area.height]))?;
+        Ok(image(area.width, area.height))
+    }
+
+    fn capture_window(&self, wid: i64) -> Result<Image> {
+        self.call(json!(["captureWindow", wid]))?;
+        check_window(wid)?;
+        Ok(image(40, 30))
+    }
+}
+
+impl ClipboardNative for Fake {
+    fn get_clipboard(&self) -> Result<String> {
+        Ok("Тест\n".to_owned())
+    }
+
+    fn set_clipboard(&self, text: &str) -> Result<()> {
+        self.call(json!(["setClipboard", text]))
+    }
 }
 
 impl ProcessNative for Fake {
@@ -148,13 +185,25 @@ impl ProcessNative for Fake {
 }
 
 impl ExecuteService for Fake {
-    fn launch_exe(&self, data: LaunchExeRequest) -> Pin<Box<dyn Future<Output = Result<i64>> + Send>> {
-        let _ = self.call(json!(["launchExe", data]));
+    fn launch_exe(
+        &self,
+        data: LaunchExeRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<CreateProcessResponse>> + Send>> {
+        let mut call = json!(["launchExe", data]);
+        // the old app didn't have it
+        if !data.return_output {
+            call[1].as_object_mut().unwrap().remove("returnOutput");
+        }
+        let _ = self.call(call);
         Box::pin(async move {
             if data.path == "missing" {
                 bail!("Failed to start process: spawn missing ENOENT");
             }
-            Ok(77)
+            let result = CreateProcessResponse { pid: 77, ..Default::default() };
+            if !data.return_output {
+                return Ok(result);
+            }
+            Ok(CreateProcessResponse { exit_code: Some(3), output: Some("hi\n".to_owned()), ..result })
         })
     }
 
@@ -176,6 +225,22 @@ impl ExecuteService for Fake {
 
 /// Sends one request, returns status, body and calls.
 async fn send(method: &str, path: &str, content_type: Option<&str>, body: &str) -> (u16, Value, Value) {
+    let (status, body, calls) = send_raw(method, path, content_type, body).await;
+    let body = if body.is_empty() { json!("") } else { serde_json::from_slice(&body).unwrap() };
+    (status, body, calls)
+}
+
+async fn send_raw(method: &str, path: &str, content_type: Option<&str>, body: &str) -> (u16, Vec<u8>, Value) {
+    send_to(&Switches::default(), method, path, content_type, body).await
+}
+
+async fn send_to(
+    switches: &Switches,
+    method: &str,
+    path: &str,
+    content_type: Option<&str>,
+    body: &str,
+) -> (u16, Vec<u8>, Value) {
     let fake = Fake::default();
     let native = fake.clone();
     let native = NativeThread::start(|| Ok(Box::new(native))).unwrap();
@@ -184,12 +249,11 @@ async fn send(method: &str, path: &str, content_type: Option<&str>, body: &str) 
         request = request.header("content-type", content_type);
     }
     let request = request.body(Body::from(body.to_owned())).unwrap();
-    let response = paired::router(native, Arc::new(fake.clone())).oneshot(request).await.unwrap();
+    let response = paired::router(native, Arc::new(fake.clone()), switches).oneshot(request).await.unwrap();
     let status = response.status().as_u16();
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
-    let body = if body.is_empty() { json!("") } else { serde_json::from_slice(&body).unwrap() };
     let calls = fake.0.lock().unwrap().clone().into();
-    (status, body, calls)
+    (status, body.into(), calls)
 }
 
 /// Without a duration a key used to be released at once, now it's down for 50 ms.
@@ -319,7 +383,7 @@ async fn send_together(requests: &[(&str, &str)]) -> Value {
     let fake = Fake::default();
     let native = fake.clone();
     let native = NativeThread::start(|| Ok(Box::new(native))).unwrap();
-    let router = paired::router(native, Arc::new(fake.clone()));
+    let router = paired::router(native, Arc::new(fake.clone()), &Switches::default());
     let mut running = Vec::new();
     for (path, body) in requests {
         let request = Request::post(*path).header("content-type", "application/json");
@@ -416,4 +480,119 @@ async fn emoji_are_typed_as_one_character() {
     let body = r#"{"text": "a😀", "keyDelay": 5}"#;
     let (_, _, calls) = send("POST", "/keyboard/type-text", Some("application/json"), body).await;
     assert_eq!(calls, json!([["typeString", "a"], ["typeString", "😀"]]));
+}
+
+#[tokio::test]
+async fn the_wheel_turns() {
+    let json = Some("application/json");
+    let scroll = async |body: &str| send("POST", "/mouse/scroll", json, body).await;
+    assert_eq!(scroll(r#"{"direction": "DOWN"}"#).await, (204, json!(""), json!([["scroll", "Down", 1]])));
+    assert_eq!(scroll(r#"{"direction": "LEFT", "steps": 5}"#).await.2, json!([["scroll", "Left", 5]]));
+    for wrong in [r#"{}"#, r#"{"direction": "down"}"#, r#"{"direction": "UP", "steps": 0}"#] {
+        assert_eq!(scroll(wrong).await.0, 400, "{wrong}");
+    }
+}
+
+#[tokio::test]
+async fn the_clipboard_is_read_and_changed() {
+    let json = Some("application/json");
+    assert_eq!(send("GET", "/clipboard", None, "").await, (200, json!({"text": "Тест\n"}), json!([])));
+    // longer than commands usually are
+    let text = "ї".repeat(500_000);
+    let (status, _, calls) = send("PUT", "/clipboard", json, &json!({"text": text}).to_string()).await;
+    assert_eq!(status, 204);
+    assert!(calls == json!([["setClipboard", text]]));
+    assert_eq!(send("PUT", "/clipboard", json, "{}").await.0, 400);
+}
+
+#[tokio::test]
+async fn programs_return_their_output() {
+    let body = r#"{"path": "ipconfig", "returnOutput": true}"#;
+    let (status, body, calls) = send("POST", "/process", Some("application/json"), body).await;
+    assert_eq!((status, body), (201, json!({"pid": 77, "exitCode": 3, "output": "hi\n"})));
+    assert_eq!(calls[0][1]["returnOutput"], json!(true));
+}
+
+/// Size, the first and the last pixel.
+fn read_png(data: &[u8]) -> (u32, u32, Vec<u8>, Vec<u8>) {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(data)).read_info().unwrap();
+    let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut pixels).unwrap();
+    assert_eq!(pixels.len(), (info.width * info.height * 3) as usize);
+    (info.width, info.height, pixels[..3].to_vec(), pixels[pixels.len() - 3..].to_vec())
+}
+
+#[tokio::test]
+async fn screenshots_are_images() {
+    let take = async |query: &str| {
+        let (status, body, calls) = send_raw("GET", &format!("/screenshot{query}"), None, "").await;
+        assert_eq!(status, 200, "{query}: {}", String::from_utf8_lossy(&body));
+        (read_png(&body), calls)
+    };
+    let (image, calls) = take("").await;
+    assert_eq!((image.0, image.1, image.2), (800, 600, vec![0, 0, 9]));
+    assert_eq!(calls, json!([["getMonitorInfo", 65539], ["captureScreen", 0, 0, 800, 600]]));
+    let (_, calls) = take("?mid=65537&x=790&y=10&height=5").await;
+    assert_eq!(calls, json!([["getMonitorInfo", 65537], ["captureScreen", 790, 10, 10, 5]]));
+    let (image, calls) = take("?wid=123&x=5&y=6&width=2&height=3").await;
+    assert_eq!((image, calls), ((2, 3, vec![5, 6, 9], vec![6, 8, 9]), json!([["captureWindow", 123]])));
+}
+
+#[tokio::test]
+async fn wrong_screenshots_are_errors() {
+    for (query, expected) in [
+        ("?mid=1&wid=2", "not both"),
+        ("?mid=999", "Monitor not found"),
+        ("?wid=999", "Window with current id not found"),
+        ("?x=800", "the area isn't inside of the image, which is 800x600"),
+        ("?x=2147483647&width=2147483647", "isn't inside"),
+        ("?x=-1", "x: lower than 0"),
+        ("?width=0", "width: lower than 1"),
+        ("?mid=abc", "invalid digit"),
+    ] {
+        let (status, body, _) = send("GET", &format!("/screenshot{query}"), None, "").await;
+        assert!(status == 400 && body["message"].to_string().contains(expected), "{query}: {body}");
+    }
+}
+
+/// If this fails for a new endpoint, it has no switch in `protected_routes`.
+#[tokio::test]
+async fn every_endpoint_can_be_turned_off() {
+    let off: Value = ["keyboard", "mouse", "windows", "processes", "files", "clipboard", "screenshots"]
+        .map(|name| (name.to_owned(), Value::Bool(false)))
+        .into_iter()
+        .collect();
+    let off: Switches = serde_json::from_value(off).unwrap();
+    assert!(!serde_json::to_string(&off).unwrap().contains("true"));
+    let api = api::openapi();
+    let mut checked = 0;
+    for (path, methods) in api["paths"].as_object().unwrap() {
+        if path.starts_with("/connect") || path == "/app/ping" {
+            continue;
+        }
+        let path = path.split('/').map(|part| if part.starts_with('{') { "1" } else { part }).collect::<Vec<_>>();
+        for method in methods.as_object().unwrap().keys() {
+            let (status, body, calls) = send_to(&off, &method.to_uppercase(), &path.join("/"), None, "").await;
+            let body = String::from_utf8(body).unwrap();
+            assert!(
+                status == 403 && body.contains("is turned off in config.json"),
+                "{method} {path:?}: {status} {body}"
+            );
+            assert_eq!(calls, json!([]));
+            checked += 1;
+        }
+    }
+    assert!(checked > 20, "{checked}");
+    assert_eq!(send_to(&off, "GET", "/app/ping", None, "").await.0, 200);
+}
+
+#[tokio::test]
+async fn only_one_part_is_turned_off() {
+    let off = Switches { processes: false, ..Switches::default() };
+    let (status, body, _) = send_to(&off, "GET", "/process?name=L2", None, "").await;
+    let expected = json!({"message": "\"processes\" is turned off in config.json of this PC", "error": "Forbidden", "statusCode": 403});
+    assert_eq!((status, serde_json::from_slice(&body).ok()), (403, Some(expected)));
+    for path in ["/monitor", "/window/active", "/clipboard", "/screenshot"] {
+        assert_eq!(send_to(&off, "GET", path, None, "").await.0, 200, "{path}");
+    }
 }

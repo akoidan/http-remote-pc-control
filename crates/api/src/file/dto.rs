@@ -11,6 +11,35 @@ pub struct UploadFilesQuery {
     pub overwrite: bool,
 }
 
+#[derive(Debug, Deserialize, Serialize, Validate, JsonSchema)]
+#[garde(allow_unvalidated)]
+#[schemars(inline)]
+pub struct DownloadFileQuery {
+    /// File or folder. Full path on this PC, e.g. C:/games/a.txt or /home/me/a.txt. Any other path, e.g. maps/a.txt, is inside of the Downloads folder
+    pub path: String,
+}
+
+#[derive(Debug, Deserialize, Serialize, Validate, JsonSchema)]
+#[garde(allow_unvalidated)]
+#[schemars(inline)]
+pub struct ListFilesQuery {
+    /// Folder on this PC, with the same rules as for a file. Without it it's the Downloads folder
+    pub path: Option<String>,
+}
+
+/// File or folder
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(rename = "FileInfoDto")]
+pub struct FileInfo {
+    pub name: String,
+    pub is_folder: bool,
+    /// Size in bytes, 0 for a folder
+    pub size: i64,
+    /// Time of the last change, in milliseconds since 1970-01-01
+    pub modified: i64,
+}
+
 // Only describes the body, the files are saved while they arrive.
 /// Files to save
 #[derive(JsonSchema)]
