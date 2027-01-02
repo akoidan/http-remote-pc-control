@@ -57,7 +57,7 @@ async fn run(config: &Config, dir: &Path) -> Result<()> {
     info!("Booting http-remote-pc-control {}", env!("CARGO_PKG_VERSION"));
     native::prepare_process();
     let id = config.id()?;
-    terminal::set_title(&format!("[{id}] {}", config.title));
+    terminal::set_title(&format!("{id} {}", config.title));
     let private_key = PrivateKey::load_or_create(&dir.join("private.key"))?;
     let key = private_key.public_key()?;
     // for people who don't pair, they copy it to the other PC

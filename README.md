@@ -6,7 +6,7 @@ Lets your other PCs control this one: keyboard, mouse, windows, programs and fil
 
 ## Quick start
 
-1. [Install](#install) and start it on the PC that should be controlled. The window title shows the ID of this PC, like `[K7QM-2XRD]`.
+1. [Install](#install) and start it on the PC that should be controlled. The window title shows the ID of this PC, like `K7QM-2XRD`.
 2. On the other PC run `hotkey-hub --pair K7QM-2XRD`, or use the address of this PC instead of the ID.
 3. This PC asks whether to accept the other one. Compare the code with the title of hotkey-hub and select Accept.
 
@@ -59,7 +59,7 @@ Without these settings Windows stops it after 3 days or on battery, and gives it
 | Setting | Default | |
 |---|---|---|
 | `id` | random | other PCs find this one by it. Delete the line to get a new one |
-| `title` | `"http-remote-pc-control"` | window title after the ID: `[K7QM-2XRD] Living room` |
+| `title` | `"http-remote-pc-control"` | window title after the ID: `K7QM-2XRD Living room` |
 | `port` | `5525` | TCP for HTTPS, UDP for iroh |
 | `logLevel` | `"log"` | `fatal`, `error`, `warn`, `log`, `debug` or `verbose` |
 | `iroh` | `true` | this PC can be found by its ID, also from other networks. `false`: only by its address |
