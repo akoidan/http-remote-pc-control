@@ -18,10 +18,14 @@ source=(
   "http-remote-pc-control-${tag}::${url}/releases/download/${tag}/http-remote-pc-control.elf"
   "openapi.json-${tag}::${url}/releases/download/${tag}/openapi.json"
   "http-remote-pc-control.service"
+  "http-remote-pc-control.desktop"
+  "http-remote-pc-control.svg"
   "http-remote-pc-control.install"
 )
 options=(!strip)
 sha256sums=('SKIP'
+            'SKIP'
+            'SKIP'
             'SKIP'
             'SKIP'
             'SKIP')
@@ -30,4 +34,6 @@ package() {
   install -D -m755 "${srcdir}/http-remote-pc-control-${tag}" "${pkgdir}/usr/bin/http-remote-pc-control"
   install -D -m644 "${srcdir}/openapi.json-${tag}" "${pkgdir}/usr/share/http-remote-pc-control/openapi.json"
   install -D -m644 "${srcdir}/http-remote-pc-control.service" "${pkgdir}/usr/lib/systemd/user/http-remote-pc-control.service"
+  install -D -m644 "${srcdir}/http-remote-pc-control.desktop" "${pkgdir}/usr/share/applications/http-remote-pc-control.desktop"
+  install -D -m644 "${srcdir}/http-remote-pc-control.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/http-remote-pc-control.svg"
 }

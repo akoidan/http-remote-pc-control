@@ -166,6 +166,8 @@ jobs:
           assets: |
             ./packages/arch/http-remote-pc-control.install
             ./packages/http-remote-pc-control.service
+            ./packages/http-remote-pc-control.desktop
+            ./assets/http-remote-pc-control.svg
           commit_username: "GitHub Actions Bot"
           updpkgsums: "true"
           commit_email: "actions@github.com"
@@ -196,6 +198,8 @@ jobs:
           install -D -m 755 "${rootdir}/http-remote-pc-control.elf" "${pkgdir}/usr/bin/http-remote-pc-control"
           install -D -m 644 "${rootdir}/openapi.json" "${pkgdir}/usr/share/http-remote-pc-control/openapi.json"
           install -D -m 644 "${rootdir}/packages/http-remote-pc-control.service" "${pkgdir}/usr/lib/systemd/user/http-remote-pc-control.service"
+          install -D -m 644 "${rootdir}/packages/http-remote-pc-control.desktop" "${pkgdir}/usr/share/applications/http-remote-pc-control.desktop"
+          install -D -m 644 "${rootdir}/assets/http-remote-pc-control.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/http-remote-pc-control.svg"
           cd "$srcdir"
           dpkg-deb --build http-remote-pc-control http-remote-pc-control-amd64.deb
 

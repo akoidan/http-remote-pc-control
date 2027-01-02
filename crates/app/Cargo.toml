@@ -37,6 +37,9 @@ tower-layer = "0.3"
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt", "std"] }
 
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
 [dev-dependencies]
 pem = "3"
 rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
